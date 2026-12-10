@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Colorete</title>
   <meta name="description" content="Colorete: dibujos para colorear en tablet">
+  <meta property="og:title" content="Colorete">
+  <meta property="og:description" content="Dibujos para colorear en tablet">
+  <meta property="og:image" content="https://martamacfly.github.io/colorete/img/banner.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#ff7a59">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -24,6 +28,7 @@
         <button class="tab is-active" data-tab="dibujos" role="tab">Dibujos</button>
         <button class="tab" data-tab="mis" role="tab">Mis dibujos</button>
       </nav>
+      <button class="icon-btn" data-open-settings aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.3 2.7-.7.7 2.7 2.6 1-.9 2.6 1.6 2.3-2.4 1.4.1 2.8-2.8.2-1.2 2.5-2.5-1.3-2.5 1.3-1.2-2.5-2.8-.2.1-2.8-2.4-1.4 1.6-2.3-.9-2.6 2.6-1 .7-2.7 2.7.7z"/></svg></button>
     </header>
 
     <div id="view-dibujos" class="view">
@@ -32,6 +37,7 @@
         <button class="chip" data-level="facil">Fácil <span class="stars">★</span></button>
         <button class="chip" data-level="medio">Medio <span class="stars">★★</span></button>
         <button class="chip" data-level="dificil">Difícil <span class="stars">★★★</span></button>
+        <button class="chip" data-level="foto">Mis fotos</button>
       </div>
       <div class="grid" id="drawing-grid"></div>
     </div>
@@ -49,6 +55,7 @@
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <h2 id="ed-title"></h2>
+      <div class="color-name" id="color-name" hidden><i></i><span></span></div>
       <div class="spacer"></div>
       <button class="icon-btn" id="btn-zoom" aria-label="Ver entero" hidden>
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8 11h6"/></svg>
@@ -68,6 +75,7 @@
       <button class="icon-btn accent" id="btn-share" aria-label="Descargar o compartir">
         <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
       </button>
+      <button class="icon-btn" data-open-settings aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.3 2.7-.7.7 2.7 2.6 1-.9 2.6 1.6 2.3-2.4 1.4.1 2.8-2.8.2-1.2 2.5-2.5-1.3-2.5 1.3-1.2-2.5-2.8-.2.1-2.8-2.4-1.4 1.6-2.3-.9-2.6 2.6-1 .7-2.7 2.7.7z"/></svg></button>
     </header>
 
     <div class="ed-main">
@@ -102,6 +110,57 @@
       <div class="palette" id="palette"></div>
     </div>
   </section>
+
+  <!-- FOTO -> DIBUJO -->
+  <input type="file" id="photo-input" accept="image/*" hidden>
+  <dialog id="photo-dialog" class="sheet">
+    <h2>Convertir foto en dibujo</h2>
+    <div class="photo-preview"><canvas id="photo-canvas" width="1000" height="1000"></canvas><div class="loading" id="photo-loading">Preparando…</div></div>
+    <label class="field">Detalle
+      <span class="range"><small>Poco</small><input type="range" id="photo-detail" min="1" max="5" value="3"><small>Mucho</small></span>
+    </label>
+    <label class="field">Grosor de las líneas
+      <span class="range"><small>Fino</small><input type="range" id="photo-thick" min="1" max="3" value="2"><small>Gordo</small></span>
+    </label>
+    <label class="field">Nombre
+      <input type="text" id="photo-name" maxlength="30" placeholder="Mi foto">
+    </label>
+    <p class="hint">Funcionan mejor las fotos con buena luz y un fondo sencillo. Si el cubo se escapa por algún hueco, sube el grosor o usa el pincel.</p>
+    <div class="sheet-actions">
+      <button class="btn" id="photo-cancel">Cancelar</button>
+      <button class="btn primary" id="photo-ok">¡A colorear!</button>
+    </div>
+  </dialog>
+
+  <!-- AJUSTES -->
+  <dialog id="settings-dialog" class="sheet">
+    <div class="sheet-head">
+      <h2>Ajustes</h2>
+      <button class="icon-btn" id="settings-close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <h3>Colores</h3>
+    <label class="switch-row">
+      <span>Decir el nombre del color al pulsarlo<small>Lo dice en voz alta</small></span>
+      <input type="checkbox" id="set-speak"><i class="switch"></i>
+    </label>
+    <label class="switch-row">
+      <span>Mostrar el nombre del color<small>Aparece arriba mientras pintas</small></span>
+      <input type="checkbox" id="set-showname"><i class="switch"></i>
+    </label>
+
+    <h3>Paleta adaptada a daltonismo</h3>
+    <div class="palette-options" id="set-palette"></div>
+
+    <h3>Acerca de</h3>
+    <div class="about">
+      <img src="img/banner.png" alt="Colorete" class="about-banner">
+      <p><strong>Colorete</strong> · versión <span id="app-version"></span></p>
+      <p>Dibujos para colorear pensados para tablet: elige un dibujo, toca una zona con el cubo para rellenarla o pinta a mano con el pincel. También puedes convertir tus fotos en dibujos.</p>
+      <p>Tus dibujos se guardan solo en este dispositivo.</p>
+      <p><a href="https://github.com/martamacfly/colorete" target="_blank" rel="noopener">Ver el código en GitHub</a></p>
+    </div>
+  </dialog>
 
   <div class="toast" id="toast" role="status"></div>
 

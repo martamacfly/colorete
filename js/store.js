@@ -1,16 +1,18 @@
-// Guardado de dibujos en IndexedDB (aguanta imágenes grandes, a diferencia de localStorage).
+// Guardado en IndexedDB (aguanta imágenes grandes, a diferencia de localStorage).
+//  - works:    dibujos coloreados  { id, drawingId, color: Blob, thumb: Blob, updated }
+//  - drawings: fotos convertidas   { id, name, lines: Blob, thumb: Blob, created }
 
 const DB_NAME = 'colorete';
-const STORE = 'works';
 let dbPromise;
 
 function db() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
-        const s = req.result.createObjectStore(STORE, { keyPath: 'id' });
-        s.createIndex('updated', 'updated');
+        const d = req.result;
+        if (!d.objectStoreNames.contains('works')) d.createObjectStore('works', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('drawings')) d.createObjectStore('drawings', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -19,12 +21,12 @@ function db() {
   return dbPromise;
 }
 
-function tx(mode, fn) {
+function tx(name, mode, fn) {
   return db().then(
     (d) =>
       new Promise((resolve, reject) => {
-        const t = d.transaction(STORE, mode);
-        const result = fn(t.objectStore(STORE));
+        const t = d.transaction(name, mode);
+        const result = fn(t.objectStore(name));
         t.oncomplete = () => resolve(result && 'result' in result ? result.result : undefined);
         t.onerror = () => reject(t.error);
         t.onabort = () => reject(t.error);
@@ -32,13 +34,17 @@ function tx(mode, fn) {
   );
 }
 
-export const store = {
-  /** work = { id, drawingId, color: Blob, thumb: Blob, updated: number } */
-  put: (work) => tx('readwrite', (s) => s.put(work)),
-  get: (id) => tx('readonly', (s) => s.get(id)),
-  remove: (id) => tx('readwrite', (s) => s.delete(id)),
-  async all() {
-    const list = await tx('readonly', (s) => s.getAll());
-    return (list || []).sort((a, b) => b.updated - a.updated);
-  },
-};
+function table(name, sortKey) {
+  return {
+    put: (item) => tx(name, 'readwrite', (s) => s.put(item)),
+    get: (id) => tx(name, 'readonly', (s) => s.get(id)),
+    remove: (id) => tx(name, 'readwrite', (s) => s.delete(id)),
+    async all() {
+      const list = await tx(name, 'readonly', (s) => s.getAll());
+      return (list || []).sort((a, b) => b[sortKey] - a[sortKey]);
+    },
+  };
+}
+
+export const store = table('works', 'updated');
+export const photos = table('drawings', 'created');

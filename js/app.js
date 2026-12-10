@@ -1,18 +1,61 @@
-import { DRAWINGS, LEVELS, getDrawing, renderSVG } from './drawings.js';
-import { store } from './store.js';
+import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawings.js';
+import { store, photos } from './store.js';
+import { loadPhoto, lineArt } from './photo.js';
+
+export const APP_VERSION = '1.1.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
 const LINE_T = 90; // a partir de esta opacidad, un píxel cuenta como línea (frontera del cubo)
 
-const COLORS = [
-  '#e63946', '#ff6b6b', '#ff8fab', '#ffc8dd',
-  '#f77f00', '#fcbf49', '#ffe066', '#fff3b0',
-  '#6aa51d', '#b5e48c', '#2a9d8f', '#1b5e20',
-  '#4cc9f0', '#a2d2ff', '#1982c4', '#3a0ca3',
-  '#7b2cbf', '#c77dff', '#8d5524', '#d4a373',
-  '#f1c27d', '#ffffff', '#adb5bd', '#343a40',
-];
+// Paletas con nombre. Las de daltonismo usan colores que se distinguen bien
+// con cada tipo (basadas en la paleta Okabe-Ito y variaciones de luminosidad).
+const PALETTES = {
+  normal: {
+    name: 'Normal',
+    desc: 'Todos los colores',
+    colors: [
+      ['#e63946', 'Rojo'], ['#ff6b6b', 'Coral'], ['#ff8fab', 'Rosa'], ['#ffc8dd', 'Rosa claro'],
+      ['#f77f00', 'Naranja'], ['#fcbf49', 'Dorado'], ['#ffe066', 'Amarillo'], ['#fff3b0', 'Vainilla'],
+      ['#6aa51d', 'Verde'], ['#b5e48c', 'Verde claro'], ['#2a9d8f', 'Verde azulado'], ['#1b5e20', 'Verde oscuro'],
+      ['#4cc9f0', 'Celeste'], ['#a2d2ff', 'Azul claro'], ['#1982c4', 'Azul'], ['#3a0ca3', 'Azul oscuro'],
+      ['#7b2cbf', 'Morado'], ['#c77dff', 'Lila'], ['#8d5524', 'Marrón'], ['#d4a373', 'Canela'],
+      ['#f1c27d', 'Melocotón'], ['#ffffff', 'Blanco'], ['#adb5bd', 'Gris'], ['#343a40', 'Negro'],
+    ],
+  },
+  rojoVerde: {
+    name: 'Rojo y verde',
+    desc: 'Protanopía y deuteranopía (lo más habitual)',
+    colors: [
+      ['#d55e00', 'Bermellón'], ['#e69f00', 'Naranja'], ['#f0e442', 'Amarillo'], ['#fff3a0', 'Amarillo claro'],
+      ['#56b4e9', 'Azul cielo'], ['#a6d8f5', 'Azul claro'], ['#0072b2', 'Azul'], ['#003f6b', 'Azul oscuro'],
+      ['#009e73', 'Verde azulado'], ['#9de0c8', 'Menta'], ['#cc79a7', 'Rosa'], ['#f2c1dc', 'Rosa claro'],
+      ['#8c510a', 'Marrón'], ['#dfc27d', 'Arena'], ['#ffffff', 'Blanco'], ['#999999', 'Gris'], ['#222222', 'Negro'],
+    ],
+  },
+  azulAmarillo: {
+    name: 'Azul y amarillo',
+    desc: 'Tritanopía',
+    colors: [
+      ['#d62728', 'Rojo'], ['#7f1d1d', 'Granate'], ['#ff8fb1', 'Rosa'], ['#ffd1df', 'Rosa claro'],
+      ['#c2185b', 'Fucsia'], ['#1b9e9e', 'Turquesa'], ['#9edae5', 'Turquesa claro'], ['#0b4f6c', 'Azul petróleo'],
+      ['#8c564b', 'Marrón'], ['#e7cba9', 'Beige'], ['#ffffff', 'Blanco'], ['#bdbdbd', 'Gris claro'],
+      ['#6b6b6b', 'Gris oscuro'], ['#222222', 'Negro'],
+    ],
+  },
+};
+const ALL_NAMED = Object.values(PALETTES).flatMap((p) => p.colors);
+
+// ---------------------------------------------------------------- ajustes
+
+const SETTINGS_KEY = 'colorete-settings';
+const settings = Object.assign(
+  { speak: false, showName: false, palette: 'normal' },
+  JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+);
+if (!PALETTES[settings.palette]) settings.palette = 'normal';
+const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+const COLORS = () => PALETTES[settings.palette].colors;
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -34,6 +77,7 @@ const el = {
   redo: $('#btn-redo'),
   zoom: $('#btn-zoom'),
   toast: $('#toast'),
+  colorName: $('#color-name'),
 };
 
 const cctx = el.color.getContext('2d', { willReadFrequently: true });
@@ -47,7 +91,7 @@ const state = {
   drawing: null,
   workId: null,
   tool: 'fill',
-  color: COLORS[0],
+  color: COLORS()[0][0],
   size: 24,
   undo: [],
   redo: [],
@@ -57,6 +101,15 @@ const state = {
   loadToken: 0,
 };
 
+// ================================================================ dibujos (de serie y fotos)
+
+async function getDrawing(id) {
+  const d = getBuiltIn(id);
+  if (d) return d;
+  const p = await photos.get(id).catch(() => null);
+  return p ? { id: p.id, name: p.name, level: 'foto', photo: p } : null;
+}
+
 // ================================================================ portada
 
 let levelFilter = 'todos';
@@ -65,9 +118,36 @@ function starsFor(level) {
   return '★'.repeat(LEVELS[level].stars);
 }
 
-function renderDrawingGrid() {
+const UPLOAD_ICON = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>';
+const photoUrls = [];
+
+async function renderDrawingGrid() {
+  const showPhotos = levelFilter === 'todos' || levelFilter === 'foto';
   const list = DRAWINGS.filter((d) => levelFilter === 'todos' || d.level === levelFilter);
-  el.drawingGrid.innerHTML = list
+  let html = '';
+  if (showPhotos) {
+    photoUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    const mine = await photos.all().catch(() => []);
+    html += `
+      <button class="card upload" data-upload>
+        <div class="thumb"><span class="upload-plus">${UPLOAD_ICON}</span></div>
+        <div class="card-info"><span>Subir foto</span><small>Hazla dibujo</small></div>
+      </button>`;
+    html += mine
+      .map((p) => {
+        const url = URL.createObjectURL(p.thumb);
+        photoUrls.push(url);
+        return `
+      <div class="card" data-drawing="${p.id}" role="button" tabindex="0">
+        <div class="thumb"><img src="${url}" alt=""></div>
+        <div class="card-info"><span>${escapeHtml(p.name)}</span><small>Foto</small></div>
+        <div class="card-actions"><button class="mini-btn danger" data-act="delete-photo" aria-label="Borrar foto">${TRASH_ICON}</button></div>
+      </div>`;
+      })
+      .join('');
+  }
+  html += list
     .map(
       (d) => `
       <button class="card" data-drawing="${d.id}">
@@ -76,23 +156,29 @@ function renderDrawingGrid() {
       </button>`
     )
     .join('');
+  el.drawingGrid.innerHTML = html;
+}
+
+function escapeHtml(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 const thumbUrls = [];
 async function renderWorks() {
   thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
   const works = await store.all().catch(() => []);
+  const photoNames = Object.fromEntries((await photos.all().catch(() => [])).map((p) => [p.id, { name: p.name }]));
   el.worksEmpty.hidden = works.length > 0;
   el.worksGrid.innerHTML = works
     .map((w) => {
-      const d = getDrawing(w.drawingId);
+      const d = getBuiltIn(w.drawingId) || photoNames[w.drawingId];
       const url = URL.createObjectURL(w.thumb);
       thumbUrls.push(url);
       const date = new Date(w.updated).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
       return `
       <div class="card" data-work="${w.id}" role="button" tabindex="0">
         <div class="thumb"><img src="${url}" alt=""></div>
-        <div class="card-info"><span>${d ? d.name : 'Dibujo'}</span><small>${date}</small></div>
+        <div class="card-info"><span>${d ? escapeHtml(d.name) : 'Dibujo'}</span><small>${date}</small></div>
         <div class="card-actions">
           <button class="mini-btn" data-act="share" aria-label="Descargar"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button>
           <button class="mini-btn danger" data-act="delete" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
@@ -107,6 +193,7 @@ function setTab(tab) {
   $('#view-dibujos').hidden = tab !== 'dibujos';
   $('#view-mis').hidden = tab !== 'mis';
   if (tab === 'mis') renderWorks();
+  else renderDrawingGrid();
 }
 
 $$('.tab').forEach((t) =>
@@ -123,9 +210,23 @@ $('#level-chips').addEventListener('click', (e) => {
   renderDrawingGrid();
 });
 
-el.drawingGrid.addEventListener('click', (e) => {
+el.drawingGrid.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-upload]')) {
+    $('#photo-input').click();
+    return;
+  }
   const card = e.target.closest('[data-drawing]');
-  if (card) location.hash = `#/pintar/${card.dataset.drawing}`;
+  if (!card) return;
+  const id = card.dataset.drawing;
+  if (e.target.closest('[data-act="delete-photo"]')) {
+    if (!confirm('¿Borrar esta foto y los dibujos que hayas coloreado con ella?')) return;
+    await photos.remove(id);
+    const works = await store.all();
+    await Promise.all(works.filter((w) => w.drawingId === id).map((w) => store.remove(w.id)));
+    renderDrawingGrid();
+    return;
+  }
+  location.hash = `#/pintar/${id}`;
 });
 
 el.worksGrid.addEventListener('click', async (e) => {
@@ -140,7 +241,8 @@ el.worksGrid.addEventListener('click', async (e) => {
     }
   } else if (act === 'share') {
     const w = await store.get(id);
-    const d = getDrawing(w.drawingId);
+    const d = await getDrawing(w.drawingId);
+    if (!d) return toast('Falta la foto de este dibujo');
     const colorImg = await blobToImage(w.color);
     const lines = await linesCanvasFor(d);
     exportImage(composite(colorImg, lines, SIZE), d.name);
@@ -158,7 +260,7 @@ async function route() {
   if (section === 'pintar' || section === 'obra') {
     if (section === 'obra' && id === state.workId && !el.editor.hidden) return;
     showEditor();
-    if (section === 'pintar') await openDrawing(getDrawing(id) || DRAWINGS[0]);
+    if (section === 'pintar') await openDrawing((await getDrawing(id)) || DRAWINGS[0]);
     else await openWork(id);
     return;
   }
@@ -205,8 +307,9 @@ function blobToImage(blob) {
 
 /** Pinta el SVG en un lienzo y convierte el blanco en transparente: solo queda la tinta. */
 async function linesCanvasFor(drawing) {
-  const svg = renderSVG(drawing, SIZE);
-  const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+  const img = drawing.photo
+    ? await blobToImage(drawing.photo.lines)
+    : await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(drawing, SIZE)));
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
   const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -259,7 +362,12 @@ async function openWork(id) {
     location.hash = '#/mis';
     return;
   }
-  const drawing = getDrawing(w.drawingId);
+  const drawing = await getDrawing(w.drawingId);
+  if (!drawing) {
+    toast('Falta la foto de este dibujo');
+    location.hash = '#/mis';
+    return;
+  }
   if (!(await prepare(drawing))) return;
   state.workId = w.id;
   const img = await blobToImage(w.color);
@@ -626,18 +734,57 @@ $('#sizes').style.visibility = 'hidden';
 
 function renderPalette() {
   el.palette.innerHTML =
-    COLORS.map((c) => `<button class="swatch" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join('') +
-    `<label class="swatch custom" aria-label="Elegir otro color"><input type="color" id="custom-color" value="#00b4d8"></label>`;
-  selectColor(state.color);
+    COLORS()
+      .map(([c, n]) => `<button class="swatch" data-color="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`)
+      .join('') +
+    `<label class="swatch custom" aria-label="Elegir otro color" title="Otro color"><input type="color" id="custom-color" value="#00b4d8"></label>`;
+  selectColor(state.color, { quiet: true });
 }
 
-function selectColor(c) {
+function nearestName(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  let best = null;
+  let bd = Infinity;
+  for (const [c, n] of ALL_NAMED) {
+    const [r2, g2, b2] = hexToRgb(c);
+    // distancia ponderada (más parecida a cómo vemos)
+    const d = 2 * (r - r2) ** 2 + 4 * (g - g2) ** 2 + 3 * (b - b2) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = n;
+    }
+  }
+  return best;
+}
+
+function colorNameOf(hex) {
+  const named = ALL_NAMED.find(([c]) => c.toLowerCase() === hex.toLowerCase());
+  return named ? named[1] : `parecido a ${nearestName(hex).toLowerCase()}`;
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'es-ES';
+  const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('es'));
+  if (voice) u.voice = voice;
+  u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+
+function selectColor(c, { quiet = false } = {}) {
   state.color = c;
   $$('.swatch').forEach((s) => s.classList.toggle('is-active', s.dataset.color === c));
   document.documentElement.style.setProperty('--current', c);
-  if (state.tool === 'eraser') {
+  const name = colorNameOf(c);
+  el.colorName.querySelector('span').textContent = name;
+  el.colorName.hidden = !settings.showName;
+  if (!quiet && settings.speak) speak(name);
+  if (!quiet && state.tool === 'eraser') {
     $$('.tool').forEach((t) => t.classList.toggle('is-active', t.dataset.tool === 'brush'));
     state.tool = 'brush';
+    $('#sizes').style.visibility = 'visible';
   }
 }
 
@@ -645,12 +792,138 @@ el.palette.addEventListener('click', (e) => {
   const sw = e.target.closest('[data-color]');
   if (sw) selectColor(sw.dataset.color);
 });
-el.palette.addEventListener('input', (e) => {
+el.palette.addEventListener('change', (e) => {
   if (e.target.id === 'custom-color') {
     selectColor(e.target.value);
     e.target.parentElement.classList.add('is-active');
     e.target.parentElement.style.background = e.target.value;
   }
+});
+
+// ================================================================ ajustes
+
+const settingsDialog = $('#settings-dialog');
+
+function renderSettings() {
+  $('#set-speak').checked = settings.speak;
+  $('#set-showname').checked = settings.showName;
+  $('#app-version').textContent = APP_VERSION;
+  $('#set-palette').innerHTML = Object.entries(PALETTES)
+    .map(
+      ([key, p]) => `
+      <button class="pal-opt${key === settings.palette ? ' is-active' : ''}" data-palette="${key}">
+        <span>${p.name} <small>· ${p.desc}</small></span>
+        <span class="pal-strip">${p.colors.map(([c]) => `<i style="--c:${c}"></i>`).join('')}</span>
+      </button>`
+    )
+    .join('');
+}
+
+$$('[data-open-settings]').forEach((b) =>
+  b.addEventListener('click', () => {
+    renderSettings();
+    settingsDialog.showModal();
+  })
+);
+$('#settings-close').addEventListener('click', () => settingsDialog.close());
+settingsDialog.addEventListener('click', (e) => {
+  if (e.target === settingsDialog) settingsDialog.close();
+});
+
+$('#set-speak').addEventListener('change', (e) => {
+  settings.speak = e.target.checked;
+  saveSettings();
+  if (settings.speak) speak(colorNameOf(state.color));
+});
+$('#set-showname').addEventListener('change', (e) => {
+  settings.showName = e.target.checked;
+  saveSettings();
+  el.colorName.hidden = !settings.showName;
+});
+$('#set-palette').addEventListener('click', (e) => {
+  const opt = e.target.closest('[data-palette]');
+  if (!opt) return;
+  settings.palette = opt.dataset.palette;
+  // Con una paleta para daltonismo, el nombre del color ayuda mucho: se activa solo.
+  if (settings.palette !== 'normal') settings.showName = true;
+  saveSettings();
+  state.color = COLORS()[0][0];
+  renderPalette();
+  renderSettings();
+});
+
+// ================================================================ foto -> dibujo
+
+const photoDialog = $('#photo-dialog');
+const photoCanvas = $('#photo-canvas');
+let photoGray = null;
+let photoTimer = null;
+
+function renderPhotoPreview() {
+  if (!photoGray) return;
+  const lines = lineArt(photoGray, +$('#photo-detail').value, +$('#photo-thick').value, 1000);
+  const ctx = photoCanvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 1000, 1000);
+  ctx.drawImage(lines, 0, 0);
+  photoCanvas.lines = lines;
+  $('#photo-loading').hidden = true;
+}
+
+function schedulePhotoPreview() {
+  $('#photo-loading').hidden = false;
+  clearTimeout(photoTimer);
+  photoTimer = setTimeout(renderPhotoPreview, 60);
+}
+
+$('#photo-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  photoGray = null;
+  const ctx = photoCanvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 1000, 1000);
+  $('#photo-loading').hidden = false;
+  $('#photo-name').value = '';
+  $('#photo-ok').disabled = true;
+  photoDialog.showModal();
+  try {
+    photoGray = await loadPhoto(file);
+  } catch {
+    photoDialog.close();
+    toast('No he podido abrir esa imagen');
+    return;
+  }
+  $('#photo-ok').disabled = false;
+  schedulePhotoPreview();
+});
+
+$('#photo-detail').addEventListener('input', schedulePhotoPreview);
+$('#photo-thick').addEventListener('input', schedulePhotoPreview);
+$('#photo-cancel').addEventListener('click', () => photoDialog.close());
+
+$('#photo-ok').addEventListener('click', async () => {
+  if (!photoCanvas.lines) return;
+  const all = await photos.all().catch(() => []);
+  const name = $('#photo-name').value.trim() || `Mi foto ${all.length + 1}`;
+  const id = 'foto-' + Date.now().toString(36);
+  const thumbC = document.createElement('canvas');
+  thumbC.width = thumbC.height = 360;
+  const tctx = thumbC.getContext('2d');
+  tctx.fillStyle = '#fff';
+  tctx.fillRect(0, 0, 360, 360);
+  tctx.drawImage(photoCanvas.lines, 0, 0, 360, 360);
+  const [lines, thumb] = await Promise.all([toBlob(photoCanvas.lines), toBlob(thumbC)]);
+  try {
+    await photos.put({ id, name, lines, thumb, created: Date.now() });
+  } catch {
+    toast('No se ha podido guardar la foto 😕');
+    return;
+  }
+  photoDialog.close();
+  photoGray = null;
+  location.hash = `#/pintar/${id}`;
 });
 
 // ================================================================ guardar y exportar
@@ -690,7 +963,7 @@ $('#btn-save').addEventListener('click', () => save());
 
 async function exportImage(canvas, name) {
   const blob = await toBlob(canvas);
-  const filename = `colorete-${name.toLowerCase().replace(/\s+/g, '-')}.png`;
+  const filename = `colorete-${name.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/gi, '-')}.png`;
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
@@ -731,7 +1004,6 @@ document.addEventListener('visibilitychange', () => {
 
 // ================================================================ arranque
 
-renderDrawingGrid();
 renderPalette();
 updateHistoryButtons();
 route();

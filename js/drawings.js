@@ -365,12 +365,548 @@ function mosaico() {
   };
 }
 
+// ---------------------------------------------------------------- utilidades extra
+
+// Traslada, escala y gira un trazado escrito solo con pares de coordenadas (M, L, C, Q, Z).
+function tp(d, cx, cy, s, a = 0) {
+  const re = /-?\d*\.?\d+/g;
+  const nums = d.match(re).map(Number);
+  const c = Math.cos(rad(a));
+  const sn = Math.sin(rad(a));
+  const out = [];
+  for (let i = 0; i < nums.length; i += 2) {
+    const x = nums[i];
+    const y = nums[i + 1];
+    out.push(n2(cx + s * (x * c - y * sn)), n2(cy + s * (x * sn + y * c)));
+  }
+  let k = 0;
+  return d.replace(re, () => out[k++]);
+}
+
+// Generador pseudoaleatorio con semilla: el dibujo sale igual siempre.
+function rng(seed) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const rect = (x, y, w, h, fill, rx = 0) =>
+  `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}"${rx ? ` rx="${rx}"` : ''}${fill ? ` fill="${fill}"` : ''}/>`;
+
+const HEART = 'M0 0.9 C-0.6 0.5 -1 0.1 -0.85 -0.35 C-0.7 -0.8 -0.15 -0.75 0 -0.35 C0.15 -0.75 0.7 -0.8 0.85 -0.35 C1 0.1 0.6 0.5 0 0.9 Z';
+const DROP = 'M0 -1 C0.6 -0.2 0.7 0.3 0.5 0.6 C0.3 0.95 -0.3 0.95 -0.5 0.6 C-0.7 0.3 -0.6 -0.2 0 -1 Z';
+
+function sun(cx, cy, r) {
+  const rays = around(8, (a) => {
+    const [x1, y1] = pol(r + 10, a, cx, cy);
+    const [x2, y2] = pol(r + 28, a, cx, cy);
+    return path(`M${x1} ${y1} L${x2} ${y2}`);
+  });
+  return rays + circle(cx, cy, r, WH);
+}
+
+// ---------------------------------------------------------------- FÁCIL (nuevos)
+
+function corazon() {
+  return (
+    path(tp(HEART, 105, 115, 52, -15), WH) +
+    path(tp(HEART, 505, 105, 44, 15), WH) +
+    path(tp(HEART, 515, 495, 40, 10), WH) +
+    path(tp(HEART, 85, 490, 34, -10), WH) +
+    path(tp(HEART, 300, 320, 230), WH) +
+    circle(242, 300, 16, BK) +
+    circle(358, 300, 16, BK) +
+    circle(200, 352, 20) +
+    circle(400, 352, 20) +
+    path('M255 360 Q300 405 345 360')
+  );
+}
+
+function estrella() {
+  return (
+    star(90, 95, 40) +
+    star(520, 110, 32) +
+    star(515, 505, 36) +
+    star(90, 500, 28) +
+    star(300, 325, 240, 112) +
+    circle(265, 310, 14, BK) +
+    circle(335, 310, 14, BK) +
+    circle(240, 345, 14) +
+    circle(360, 345, 14) +
+    path('M272 350 Q300 375 328 350')
+  );
+}
+
+function manzana() {
+  return (
+    path('M292 205 Q286 150 308 104 L324 111 Q305 155 309 205 Z', WH) +
+    path('M318 150 Q380 88 442 118 Q392 182 318 150 Z', WH) +
+    path('M332 147 Q382 124 428 121') +
+    path('M300 205 C250 160 140 170 130 290 C120 420 220 525 300 492 C380 525 480 420 470 290 C460 170 350 160 300 205 Z', WH) +
+    path('M180 285 Q188 235 228 215') +
+    circle(250, 330, 14, BK) +
+    circle(350, 330, 14, BK) +
+    path('M270 380 Q300 405 330 380')
+  );
+}
+
+function globos() {
+  const knot = (cx, y) => poly([[cx - 11, y + 16], [cx + 11, y + 16], [cx, y - 4]], WH);
+  const b = [
+    [180, 185, 75, 92],
+    [420, 180, 75, 92],
+    [300, 250, 82, 100],
+  ];
+  let s = '';
+  for (const [cx, cy, , ry] of b) s += path(`M${cx} ${cy + ry + 16} Q${(cx + 300) / 2 + 30} ${cy + ry + 120} 300 520`);
+  for (const [cx, cy, rx, ry] of b) {
+    s += knot(cx, cy + ry) + ellipse(cx, cy, rx, ry, WH) + path(`M${cx - rx + 22} ${cy - 15} Q${cx - rx + 28} ${cy - ry + 35} ${cx - 18} ${cy - ry + 18}`);
+  }
+  s += poly([[300, 520], [255, 500], [255, 545]], WH) + poly([[300, 520], [345, 500], [345, 545]], WH) + circle(300, 520, 11, WH);
+  return s;
+}
+
+function helado() {
+  const cone = [[215, 320], [385, 320], [300, 565]];
+  let waffle = '';
+  for (let k = -300; k <= 300; k += 36) waffle += `M${215 + k} 300 L${515 + k} 600 M${385 - k} 300 L${85 - k} 600 `;
+  return {
+    defs: `<clipPath id="hel-cone"><polygon points="${pts(cone)}"/></clipPath>`,
+    body:
+      poly(cone, WH) +
+      `<g clip-path="url(#hel-cone)">${path(waffle)}</g>` +
+      poly(cone) +
+      circle(300, 175, 70, WH) +
+      path('M300 72 Q312 40 338 30') +
+      circle(300, 95, 24, WH) +
+      path(
+        'M205 330 C195 230 255 190 300 190 C345 190 405 230 395 330 Q372 352 350 330 Q325 356 300 330 Q275 356 250 330 Q228 352 205 330 Z',
+        WH
+      ) +
+      path('M250 250 L262 262 M330 235 L345 245 M290 280 L305 276 M355 285 L362 300 M235 295 L248 290'),
+  };
+}
+
+function arcoiris() {
+  let bands = '';
+  for (const r of [230, 195, 160, 125]) bands += path(`M${300 - r} 430 A${r} ${r} 0 0 1 ${300 + r} 430`);
+  const drops = [
+    [70, 490], [120, 540], [160, 485], [440, 490], [490, 545], [535, 485],
+  ].map(([x, y]) => path(tp(DROP, x, y, 18), WH)).join('');
+  return (
+    sun(510, 90, 38) +
+    path('M80 120 Q95 105 110 120 Q125 105 140 120') +
+    bands +
+    path('M60 430 L540 430') +
+    drops +
+    cloud(15, 375, 1.25) +
+    cloud(380, 375, 1.25)
+  );
+}
+
+// ---------------------------------------------------------------- MEDIO (nuevos)
+
+function tortuga() {
+  const shellD = 'M110 400 C110 185 490 185 490 400 Z';
+  const hex = Array.from({ length: 6 }, (_, i) => pol(52, 30 + i * 60, 300, 315));
+  return {
+    defs: `<clipPath id="tor-shell"><path d="${shellD}"/></clipPath>`,
+    body:
+      sun(90, 90, 40) +
+      cloud(380, 60, 0.9) +
+      ellipse(175, 435, 40, 32, WH) +
+      ellipse(425, 435, 40, 32, WH) +
+      poly([[115, 385], [55, 408], [118, 412]], WH) +
+      path('M462 392 Q500 362 500 318 L545 326 Q548 380 482 404 Z', WH) +
+      circle(530, 300, 48, WH) +
+      circle(545, 290, 8, BK) +
+      path('M530 322 Q550 330 565 315') +
+      path(shellD, WH) +
+      `<g clip-path="url(#tor-shell)">${poly(hex)}${hex
+        .map(([x, y]) => {
+          const [x2, y2] = [n2(300 + (x - 300) * 6), n2(315 + (y - 315) * 6)];
+          return path(`M${x} ${y} L${x2} ${y2}`);
+        })
+        .join('')}</g>` +
+      path(shellD) +
+      path('M95 400 L505 400 Q505 432 475 432 L125 432 Q95 432 95 400 Z', WH) +
+      path('M160 400 L160 432 M220 400 L220 432 M280 400 L280 432 M340 400 L340 432 M400 400 L400 432 M455 400 L455 432') +
+      path('M20 475 L580 475'),
+  };
+}
+
+function barco() {
+  return (
+    sun(90, 95, 42) +
+    path('M400 90 Q415 75 430 90 Q445 75 460 90 M480 140 Q492 128 504 140 Q516 128 528 140') +
+    rect(294, 70, 12, 340, WH) +
+    poly([[306, 74], [306, 106], [356, 90]], WH) +
+    poly([[312, 125], [312, 370], [480, 370]], WH) +
+    path('M312 250 L397.7 250') +
+    poly([[288, 150], [288, 370], [140, 370]], WH) +
+    path('M288 270 L207.3 270') +
+    path('M100 400 L500 400 L440 480 L160 480 Z', WH) +
+    path('M115 420 L485 420') +
+    circle(230, 448, 12) +
+    circle(300, 448, 12) +
+    circle(370, 448, 12) +
+    path(
+      'M0 465 Q50 445 100 465 Q150 485 200 465 Q250 445 300 465 Q350 485 400 465 Q450 445 500 465 Q550 485 600 465 L600 600 L0 600 Z',
+      WH
+    ) +
+    path('M0 530 Q50 510 100 530 Q150 550 200 530 Q250 510 300 530 Q350 550 400 530 Q450 510 500 530 Q550 550 600 530')
+  );
+}
+
+function buho() {
+  let feathers = '';
+  let row = 0;
+  for (let y = 520; y >= 315; y -= 22, row++) {
+    for (let x = row % 2 ? 182 : 200; x <= 420; x += 36) feathers += circle(x, y, 18, WH);
+  }
+  const ear = poly([[180, 195], [195, 88], [252, 165]], WH);
+  const wing = path('M165 255 Q92 360 165 472 Q205 392 182 265 Z', WH);
+  const eye = (x) => circle(x, 265, 58, WH) + circle(x, 265, 34, WH) + circle(x, 268, 16, BK);
+  return {
+    defs: '<clipPath id="buho-belly"><ellipse cx="300" cy="410" rx="92" ry="100"/></clipPath>',
+    body:
+      star(80, 80, 26) +
+      star(520, 120, 20) +
+      circle(500, 60, 30) +
+      path('M20 515 Q300 495 580 520 L580 550 Q300 528 20 548 Z', WH) +
+      ear +
+      mirror(ear) +
+      ellipse(300, 330, 150, 190, WH) +
+      wing +
+      mirror(wing) +
+      ellipse(300, 410, 92, 100, WH) +
+      `<g clip-path="url(#buho-belly)">${feathers}</g>` +
+      ellipse(300, 410, 92, 100) +
+      eye(240) +
+      eye(360) +
+      path('M188 200 Q240 178 300 215 Q360 178 412 200') +
+      poly([[284, 302], [316, 302], [300, 338]], WH) +
+      [245, 262, 279, 321, 338, 355].map((x) => ellipse(x, 520, 10, 18, WH)).join(''),
+  };
+}
+
+function pulpo() {
+  const tent = (d) => `<path d="${d}" stroke="#000" stroke-width="44"/><path d="${d}" stroke="#fff" stroke-width="35"/>`;
+  return (
+    circle(80, 90, 16) +
+    circle(110, 50, 10) +
+    circle(520, 80, 20) +
+    circle(545, 140, 11) +
+    tent('M200 300 C150 340 75 330 62 405') +
+    tent('M400 300 C450 340 525 330 538 405') +
+    tent('M230 320 C200 420 120 400 110 480 C105 530 150 545 160 515') +
+    tent('M370 320 C400 420 480 400 490 480 C495 530 450 545 440 515') +
+    tent('M270 330 C260 430 210 470 225 545') +
+    tent('M330 330 C340 430 390 470 375 545') +
+    ellipse(300, 230, 135, 145, WH) +
+    circle(240, 140, 14) +
+    circle(330, 118, 18) +
+    circle(385, 172, 10) +
+    ellipse(255, 232, 22, 30, WH) +
+    ellipse(345, 232, 22, 30, WH) +
+    circle(258, 240, 11, BK) +
+    circle(348, 240, 11, BK) +
+    circle(215, 285, 16) +
+    circle(385, 285, 16) +
+    path('M270 295 Q300 320 330 295')
+  );
+}
+
+function castillo() {
+  const keep = (() => {
+    const x = 200, y = 210, w = 200, yb = 540, n = 5, c = 24;
+    const u = w / (2 * n - 1);
+    let d = `M${x} ${yb} L${x} ${y}`;
+    for (let i = 0; i < n; i++) {
+      d += ` L${n2(x + u * (2 * i + 1))} ${y}`;
+      if (i < n - 1) d += ` L${n2(x + u * (2 * i + 1))} ${y + c} L${n2(x + u * (2 * i + 2))} ${y + c} L${n2(x + u * (2 * i + 2))} ${y}`;
+    }
+    return d + ` L${x + w} ${yb} Z`;
+  })();
+  const tower = (x) =>
+    rect(x, 160, 120, 380, WH) +
+    path(`M${x + 60} 52 L${x + 60} 14`) +
+    poly([[x + 60, 14], [x + 60, 40], [x + 98, 27]], WH) +
+    poly([[x - 12, 162], [x + 60, 50], [x + 132, 162]], WH) +
+    path(`M${x + 45} 285 L${x + 45} 250 Q${x + 60} 222 ${x + 75} 250 L${x + 75} 285 Z`) +
+    path(`M${x + 45} 400 L${x + 45} 365 Q${x + 60} 337 ${x + 75} 365 L${x + 75} 400 Z`);
+  const doorD = 'M255 540 L255 455 Q300 400 345 455 L345 540 Z';
+  return {
+    defs: `<clipPath id="cas-door"><path d="${doorD}"/></clipPath>`,
+    body:
+      cloud(230, 40, 0.8) +
+      tower(80) +
+      tower(400) +
+      path(keep, WH) +
+      circle(300, 310, 30) +
+      path('M300 280 L300 340 M270 310 L330 310') +
+      path(doorD, WH) +
+      `<g clip-path="url(#cas-door)">${path('M278 400 L278 540 M300 400 L300 540 M322 400 L322 540 M250 470 L350 470 M250 505 L350 505')}</g>` +
+      path(doorD) +
+      rect(220, 380, 30, 14) +
+      rect(355, 260, 30, 14) +
+      rect(225, 250, 30, 14) +
+      rect(355, 400, 30, 14) +
+      path('M20 540 L580 540'),
+  };
+}
+
+function tren() {
+  const wheel = (cx, cy, r) => circle(cx, cy, r, WH) + circle(cx, cy, r * 0.35);
+  return (
+    cloud(40, 40, 0.8) +
+    circle(495, 210, 22, WH) +
+    circle(522, 160, 30, WH) +
+    circle(555, 100, 36, WH) +
+    path('M20 520 L580 520') +
+    poly([[480, 312], [468, 250], [522, 250], [510, 312]], WH) +
+    rect(440, 310, 110, 130, WH, 10) +
+    path('M470 310 L470 440 M500 310 L500 440') +
+    rect(330, 240, 112, 200, WH) +
+    rect(320, 225, 132, 22, WH, 6) +
+    rect(355, 272, 60, 55, null, 6) +
+    poly([[550, 440], [588, 482], [550, 482]], WH) +
+    rect(320, 440, 232, 30, WH) +
+    wheel(370, 478, 38) +
+    wheel(480, 478, 38) +
+    circle(60, 312, 20, WH) +
+    circle(100, 306, 24, WH) +
+    circle(140, 314, 18, WH) +
+    rect(20, 330, 140, 110, WH, 6) +
+    rect(170, 330, 140, 110, WH, 6) +
+    rect(190, 350, 40, 40, null, 4) +
+    rect(250, 350, 40, 40, null, 4) +
+    path('M160 450 L170 450 M310 450 L320 450') +
+    wheel(55, 470, 28) +
+    wheel(125, 470, 28) +
+    wheel(205, 470, 28) +
+    wheel(275, 470, 28)
+  );
+}
+
+// ---------------------------------------------------------------- DIFÍCIL (nuevos)
+
+function mandalaEstrella() {
+  const C = 300;
+  const star8 = (R, r, off) => poly(Array.from({ length: 16 }, (_, i) => pol(i % 2 ? r : R, off + i * 22.5, C, C)), WH);
+  return (
+    circle(C, C, 285, WH) +
+    around(16, (a) => poly([pol(205, a - 9, C, C), pol(280, a, C, C), pol(205, a + 9, C, C)], WH) + path(`M${pol(215, a, C, C).join(' ')} L${pol(255, a, C, C).join(' ')}`)) +
+    circle(C, C, 205, WH) +
+    circle(C, C, 178) +
+    around(32, (a) => {
+      const [x, y] = pol(192, a, C, C);
+      return circle(x, y, 5, WH);
+    }) +
+    star8(175, 115, 0) +
+    star8(140, 100, 11.25) +
+    circle(C, C, 95, WH) +
+    around(24, (a) => rot(a, '<path d="M0 -60 C11 -72 11 -84 0 -94 C-11 -84 -11 -72 0 -60 Z" fill="#fff"/>')) +
+    circle(C, C, 62, WH) +
+    circle(C, C, 30) +
+    around(6, (a) => {
+      const [x, y] = pol(30, a, C, C);
+      return circle(x, y, 30);
+    })
+  );
+}
+
+function mandalaCorazones() {
+  const C = 300;
+  return (
+    circle(C, C, 285, WH) +
+    around(20, (a) => {
+      const [x, y] = pol(250, a, C, C);
+      return circle(x, y, 32, WH);
+    }) +
+    circle(C, C, 250, WH) +
+    around(8, (a) => {
+      const [x, y] = pol(170, a, C, C);
+      return path(tp(HEART, x, y, 62, a), WH) + path(tp(HEART, x, y, 32, a));
+    }) +
+    around(8, (a) => {
+      const [x, y] = pol(178, a, C, C);
+      return circle(x, y, 15, WH) + circle(x, y, 5, BK);
+    }, 22.5) +
+    around(24, (a) => {
+      const [x, y] = pol(232, a, C, C);
+      return circle(x, y, 6);
+    }, 7.5) +
+    circle(C, C, 110, WH) +
+    around(16, (a) => {
+      const [x, y] = pol(85, a, C, C);
+      return path(tp(DROP, x, y, 18, a), WH);
+    }) +
+    circle(C, C, 60, WH) +
+    around(8, (a) => rot(a, '<path d="M0 -15 C15 -30 12 -48 0 -56 C-12 -48 -15 -30 0 -15 Z" fill="#fff"/>')) +
+    circle(C, C, 15, WH)
+  );
+}
+
+function tortugaZen() {
+  const shellD = 'M70 410 C70 150 530 150 530 410 Z';
+  const s = 26;
+  const w = Math.sqrt(3) * s;
+  let hexes = '';
+  let row = 0;
+  for (let y = 140; y <= 430; y += 1.5 * s, row++) {
+    for (let x = row % 2 ? 60 + w / 2 : 60; x <= 560; x += w) {
+      const v = Array.from({ length: 6 }, (_, i) => pol(s, i * 60, x, y));
+      hexes += poly(v) + circle(n2(x), n2(y), 8);
+    }
+  }
+  const leg = (x) => ellipse(x, 445, 42, 34, WH);
+  let dots = '';
+  for (let y = 400; y < 490; y += 18) for (let x = 100; x < 500; x += 18) dots += circle(x + (y % 36 ? 9 : 0), y, 4);
+  return {
+    defs:
+      `<clipPath id="tz-shell"><path d="${shellD}"/></clipPath>` +
+      '<clipPath id="tz-legs"><ellipse cx="160" cy="445" rx="42" ry="34"/><ellipse cx="440" cy="445" rx="42" ry="34"/></clipPath>',
+    body:
+      leg(160) +
+      leg(440) +
+      `<g clip-path="url(#tz-legs)">${dots}</g>` +
+      leg(160).replace(' fill="#fff"', '') +
+      leg(440).replace(' fill="#fff"', '') +
+      poly([[75, 395], [25, 420], [80, 422]], WH) +
+      path('M505 400 Q545 372 545 320 L585 330 Q590 390 525 412 Z', WH) +
+      circle(560, 300, 34, WH) +
+      circle(572, 292, 6, BK) +
+      path('M560 318 Q574 324 585 314') +
+      path(shellD, WH) +
+      `<g clip-path="url(#tz-shell)">${hexes}</g>` +
+      path(shellD) +
+      path('M55 410 L545 410 Q545 440 515 440 L85 440 Q55 440 55 410 Z', WH) +
+      path(Array.from({ length: 15 }, (_, i) => `M${n2(85 + i * 30.7)} 410 L${n2(85 + i * 30.7 + 15)} 440`).join(' ')) +
+      path('M10 500 L590 500') +
+      path('M40 560 Q60 530 80 560 M140 575 Q160 545 180 575 M420 570 Q440 540 460 570 M520 555 Q540 525 560 555'),
+  };
+}
+
+function vidriera() {
+  const archD = 'M110 560 L110 260 A190 190 0 0 1 490 260 L490 560 Z';
+  const r = rng(7);
+  const step = 54;
+  const grid = [];
+  for (let j = 0; j <= 10; j++) {
+    grid[j] = [];
+    for (let i = 0; i <= 8; i++) grid[j][i] = [n2(83 + i * step + (r() - 0.5) * 26), n2(50 + j * step + (r() - 0.5) * 26)];
+  }
+  let d = '';
+  for (let j = 0; j <= 10; j++) {
+    for (let i = 0; i <= 8; i++) {
+      const [x, y] = grid[j][i];
+      if (i < 8) d += `M${x} ${y} L${grid[j][i + 1].join(' ')} `;
+      if (j < 10) d += `M${x} ${y} L${grid[j + 1][i].join(' ')} `;
+      if (i < 8 && j < 10) {
+        const [a, b] = (i + j) % 2 ? [grid[j][i], grid[j + 1][i + 1]] : [grid[j][i + 1], grid[j + 1][i]];
+        d += `M${a.join(' ')} L${b.join(' ')} `;
+      }
+    }
+  }
+  const rose = around(12, (a) => {
+    const [x, y] = pol(78, a, 300, 250);
+    return circle(x, y, 42);
+  });
+  return {
+    defs:
+      `<clipPath id="vid-arch"><path d="${archD}"/></clipPath>` +
+      '<clipPath id="vid-rose"><circle cx="300" cy="250" r="120"/></clipPath>',
+    body:
+      path('M90 575 L90 260 A210 210 0 0 1 510 260 L510 575 Z', WH) +
+      path(archD, WH) +
+      `<g clip-path="url(#vid-arch)">${path(d)}</g>` +
+      path(archD) +
+      circle(300, 250, 120, WH) +
+      `<g clip-path="url(#vid-rose)">${rose}</g>` +
+      circle(300, 250, 120) +
+      circle(300, 250, 36, WH) +
+      circle(300, 250, 16) +
+      rect(70, 560, 460, 30, WH, 6),
+  };
+}
+
+function ciudad() {
+  const r = rng(42);
+  let back = '';
+  let x = -10;
+  while (x < 600) {
+    const w = 60 + Math.round(r() * 45);
+    const top = 120 + Math.round(r() * 140);
+    back += rect(x, top, w, 560 - top, WH);
+    for (let yy = top + 18; yy < 520; yy += 34) for (let xx = x + 12; xx + 14 < x + w - 6; xx += 24) back += rect(xx, yy, 13, 18);
+    x += w;
+  }
+  let front = '';
+  x = -20;
+  let k = 0;
+  while (x < 600) {
+    const w = 80 + Math.round(r() * 50);
+    const top = 290 + Math.round(r() * 100);
+    if (k % 3 === 1) front += poly([[x - 6, top], [x + w / 2, top - 60], [x + w + 6, top]], WH);
+    front += rect(x, top, w, 540 - top, WH);
+    for (let yy = top + 22; yy < 500; yy += 46) for (let xx = x + 14; xx + 22 < x + w - 8; xx += 34) front += rect(xx, yy, 22, 28, null, 3) + path(`M${xx + 11} ${yy} L${xx + 11} ${yy + 28}`);
+    front += rect(x + w / 2 - 14, 500, 28, 40);
+    x += w + 8;
+    k++;
+  }
+  let street = rect(-5, 540, 610, 65, WH);
+  for (let sx = 10; sx < 600; sx += 70) street += rect(sx, 566, 40, 9, null, 3);
+  return (
+    circle(500, 70, 40, WH) +
+    circle(488, 60, 8) +
+    circle(512, 82, 6) +
+    star(80, 50, 14) +
+    star(200, 80, 10) +
+    star(320, 40, 12) +
+    star(420, 100, 9) +
+    back +
+    front +
+    street
+  );
+}
+
+function jardin() {
+  const r = rng(3);
+  const items = [];
+  for (let j = 0; j <= 6; j++) {
+    for (let i = 0; i <= 6; i++) {
+      items.push({ x: n2(i * 100 + (r() - 0.5) * 50), y: n2(j * 100 + (r() - 0.5) * 50), s: 34 + r() * 26, n: 5 + Math.floor(r() * 4), a: r() * 60 });
+    }
+  }
+  items.sort((a, b) => a.y - b.y);
+  let out = '';
+  for (const f of items) {
+    const { x, y, s, n, a } = f;
+    out += ellipse(n2(x + s * 0.9), n2(y + s * 0.55), n2(s * 0.5), n2(s * 0.22), WH, ` transform="rotate(${n2(a - 30)} ${n2(x + s * 0.9)} ${n2(y + s * 0.55)})"`);
+    out += around(n, (ang) => {
+      const [px, py] = pol(s * 0.55, ang, x, y);
+      return ellipse(px, py, n2(s * 0.3), n2(s * 0.5), WH, ` transform="rotate(${n2(ang)} ${px} ${py})"`);
+    }, a);
+    out += circle(x, y, n2(s * 0.3), WH) + circle(x, y, n2(s * 0.12));
+  }
+  return {
+    defs: '<clipPath id="jar-frame"><rect x="20" y="20" width="560" height="560" rx="36"/></clipPath>',
+    body: `<g clip-path="url(#jar-frame)">${out}</g>${rect(20, 20, 560, 560, null, 36)}`,
+  };
+}
+
 // ---------------------------------------------------------------- catálogo
 
 export const LEVELS = {
   facil: { name: 'Fácil', stars: 1, stroke: 7 },
   medio: { name: 'Medio', stars: 2, stroke: 4.5 },
   dificil: { name: 'Difícil', stars: 3, stroke: 2.8 },
+  foto: { name: 'Mis fotos', stars: 0, stroke: 0 },
 };
 
 export const DRAWINGS = [
@@ -378,14 +914,32 @@ export const DRAWINGS = [
   { id: 'casa', name: 'Casa', level: 'facil', make: casa },
   { id: 'pez', name: 'Pez', level: 'facil', make: pez },
   { id: 'flor', name: 'Flor', level: 'facil', make: flor },
+  { id: 'corazon', name: 'Corazón', level: 'facil', make: corazon },
+  { id: 'estrella', name: 'Estrella', level: 'facil', make: estrella },
+  { id: 'manzana', name: 'Manzana', level: 'facil', make: manzana },
+  { id: 'globos', name: 'Globos', level: 'facil', make: globos },
+  { id: 'helado', name: 'Helado', level: 'facil', make: helado },
+  { id: 'arcoiris', name: 'Arcoíris', level: 'facil', make: arcoiris },
   { id: 'gato', name: 'Gato', level: 'medio', make: gato },
   { id: 'coche', name: 'Coche', level: 'medio', make: coche },
   { id: 'cohete', name: 'Cohete', level: 'medio', make: cohete },
   { id: 'mariposa', name: 'Mariposa', level: 'medio', make: mariposa },
+  { id: 'tortuga', name: 'Tortuga', level: 'medio', make: tortuga },
+  { id: 'barco', name: 'Barco', level: 'medio', make: barco },
+  { id: 'buho', name: 'Búho', level: 'medio', make: buho },
+  { id: 'pulpo', name: 'Pulpo', level: 'medio', make: pulpo },
+  { id: 'castillo', name: 'Castillo', level: 'medio', make: castillo },
+  { id: 'tren', name: 'Tren', level: 'medio', make: tren },
   { id: 'mandala-flor', name: 'Mandala flor', level: 'dificil', make: mandalaFlor },
   { id: 'mandala-geo', name: 'Mandala geométrico', level: 'dificil', make: mandalaGeo },
+  { id: 'mandala-estrella', name: 'Mandala estrella', level: 'dificil', make: mandalaEstrella },
+  { id: 'mandala-corazones', name: 'Mandala corazones', level: 'dificil', make: mandalaCorazones },
   { id: 'pez-escamas', name: 'Pez de escamas', level: 'dificil', make: pezEscamas },
+  { id: 'tortuga-zen', name: 'Tortuga de hexágonos', level: 'dificil', make: tortugaZen },
   { id: 'mosaico', name: 'Mosaico', level: 'dificil', make: mosaico },
+  { id: 'vidriera', name: 'Vidriera', level: 'dificil', make: vidriera },
+  { id: 'ciudad', name: 'Ciudad', level: 'dificil', make: ciudad },
+  { id: 'jardin', name: 'Jardín', level: 'dificil', make: jardin },
 ];
 
 export function getDrawing(id) {
