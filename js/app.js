@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawing
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.2.3';
+export const APP_VERSION = '1.2.4';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -999,18 +999,7 @@ $('#btn-save').addEventListener('click', () => save());
 async function exportImage(canvas, name) {
   const blob = await toBlob(canvas);
   const filename = `colorete-${name.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/gi, '-')}.png`;
-  const file = new File([blob], filename, { type: 'image/png' });
-  // En tablet y móvil se abre el menú de compartir (permite guardar en Fotos).
-  // En el ordenador se descarga directamente.
-  const touchDevice = matchMedia('(pointer: coarse)').matches;
-  if (touchDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Mi dibujo de Colorete' });
-      return;
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-    }
-  }
+  // Descarga directa en todos los dispositivos (sin abrir el menú de compartir).
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1018,7 +1007,8 @@ async function exportImage(canvas, name) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Descargando la imagen…');
 }
 
 $('#btn-share').addEventListener('click', () => {
