@@ -598,7 +598,19 @@ button {
   line-height: 1;
 }
 .logo-small:active { background: rgba(255, 255, 255, 0.7); }
-.ed-bar h2 { padding-left: 10px; border-left: 2px solid var(--line); font-size: 20px; color: var(--muted); }
+/* Nombre del dibujo centrado en la barra */
+.ed-bar { position: relative; }
+.ed-bar h2 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 24%;
+  margin: 0;
+  font-size: 24px;
+  text-align: center;
+  pointer-events: none;
+}
 @media (max-width: 560px) {
   .logo-small { font-size: 22px; margin: 0 2px; padding: 4px; }
 }

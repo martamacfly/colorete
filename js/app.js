@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawing
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.1.4';
+export const APP_VERSION = '1.1.5';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -1000,7 +1000,10 @@ async function exportImage(canvas, name) {
   const blob = await toBlob(canvas);
   const filename = `colorete-${name.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/gi, '-')}.png`;
   const file = new File([blob], filename, { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  // En tablet y móvil se abre el menú de compartir (permite guardar en Fotos).
+  // En el ordenador se descarga directamente.
+  const touchDevice = matchMedia('(pointer: coarse)').matches;
+  if (touchDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'Mi dibujo de Colorete' });
       return;
