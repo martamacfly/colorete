@@ -6,7 +6,7 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 
 **Pruébalo:** https://colorete.piconeratech.com/
 
-- 30 dibujos en tres niveles: Fácil, Medio y Difícil
+- 54 dibujos en tres niveles: Fácil, Medio y Difícil
 - Subir una foto y convertirla en un dibujo para colorear
 - Cubo de pintura, pincel y goma, con tres grosores
 - Zoom con dos dedos para las zonas pequeñas

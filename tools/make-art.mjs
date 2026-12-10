@@ -64,7 +64,7 @@ const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" w
   <svg x="70" y="150" width="240" height="240" viewBox="0 0 512 512">${ICON_BODY}</svg>
   <text x="340" y="300" font-size="124" font-weight="900" letter-spacing="2">${title}</text>
   <text x="346" y="372" font-size="40" font-weight="600" fill="#5b5560">Dibujos para colorear en tablet</text>
-  ${pill(346, 200, '30 dibujos')}${pill(562, 190, '3 niveles')}${pill(768, 270, 'Convierte tus fotos')}
+  ${pill(346, 200, '54 dibujos')}${pill(562, 190, '3 niveles')}${pill(768, 270, 'Convierte tus fotos')}
   ${card('mariposa', ['#c77dff', '#4cc9f0', '#ffd23f', '#ff6b6b', '#ff8fab', '#b5e48c'], 1010, 70, 230, 8)}
   ${card('sol', ['#ffb703', '#fb8500', '#ffb703', '#fb8500', '#ffb703', '#fb8500', '#ffb703', '#fb8500', '#ffb703', '#fb8500', '#ffb703', '#fb8500', '#ffe066'], 1050, 330, 190, -7)}
 </svg>\n`;
