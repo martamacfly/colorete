@@ -4,7 +4,7 @@
 
 Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede instalar en la pantalla de inicio.
 
-**Pruébalo:** https://martamacfly.github.io/colorete/
+**Pruébalo:** https://colorete.piconeratech.com/
 
 - 30 dibujos en tres niveles: Fácil, Medio y Difícil
 - Subir una foto y convertirla en un dibujo para colorear
