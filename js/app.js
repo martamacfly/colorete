@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawing
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -538,6 +538,39 @@ function endPointer(e) {
     mode = 'none';
   }
 }
+// Círculo que muestra dónde y con qué tamaño va a pintar el pincel (ratón o lápiz).
+const brushCursor = $('#brush-cursor');
+let cursorPos = null;
+
+function updateBrushCursor() {
+  const active = state.tool !== 'fill' && cursorPos && el.loading.hidden && mode !== 'gesture' && mode !== 'pan';
+  el.viewport.classList.toggle('no-cursor', state.tool !== 'fill');
+  brushCursor.hidden = !active;
+  if (!active) return;
+  // Tamaño en pantalla = grosor en el lienzo × (lado del lienzo en pantalla / resolución interna).
+  // No cambia con el zoom porque el grosor del pincel ya se divide por el zoom.
+  const d = Math.max(6, (state.size * state.view.side) / SIZE);
+  brushCursor.style.width = brushCursor.style.height = d + 'px';
+  brushCursor.style.transform = `translate(${cursorPos.x - d / 2}px, ${cursorPos.y - d / 2}px)`;
+  brushCursor.classList.toggle('eraser', state.tool === 'eraser');
+}
+
+el.viewport.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return; // con el dedo no hay puntero que mostrar
+  cursorPos = vpPoint(e.clientX, e.clientY);
+  updateBrushCursor();
+});
+el.viewport.addEventListener('pointerleave', () => {
+  cursorPos = null;
+  updateBrushCursor();
+});
+el.viewport.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') {
+    cursorPos = null;
+    updateBrushCursor();
+  }
+});
+
 el.viewport.addEventListener('pointerup', endPointer);
 el.viewport.addEventListener('pointercancel', endPointer);
 
@@ -724,9 +757,11 @@ $('#tools').addEventListener('click', (e) => {
     state.tool = tool.dataset.tool;
     $$('.tool').forEach((t) => t.classList.toggle('is-active', t === tool));
     $('#sizes').style.visibility = state.tool === 'fill' ? 'hidden' : 'visible';
+    updateBrushCursor();
   }
   if (size) {
     state.size = +size.dataset.size;
+    updateBrushCursor();
     $$('.size').forEach((s) => s.classList.toggle('is-active', s === size));
   }
 });

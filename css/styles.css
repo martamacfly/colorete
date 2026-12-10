@@ -567,3 +567,23 @@ button {
   .color-name span { display: none; }
   .color-name { padding: 6px; }
 }
+
+/* Círculo del pincel */
+#viewport.no-cursor { cursor: none; }
+.brush-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  background: rgba(45, 42, 50, 0.12);
+  background: color-mix(in srgb, var(--current) 45%, transparent);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px rgba(45, 42, 50, 0.85);
+}
+.brush-cursor.eraser {
+  background: rgba(255, 255, 255, 0.55);
+  border: 2px dashed rgba(45, 42, 50, 0.85);
+  box-shadow: none;
+}
