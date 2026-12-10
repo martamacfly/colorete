@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawing
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.1.3';
+export const APP_VERSION = '1.1.4';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;

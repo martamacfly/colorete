@@ -204,10 +204,10 @@ function mariposa() {
     circle(150, 178, 40, WH) +
     circle(150, 178, 18) +
     circle(228, 238, 20) +
-    circle(102, 245, 14) +
+    circle(140, 232, 12) +
     ellipse(200, 408, 30, 40, WH, ' transform="rotate(-25 200 408)"') +
     circle(250, 345, 12) +
-    path('M290 272 Q260 205 230 100') +
+    path('M292 188 Q262 140 232 106') +
     circle(228, 96, 11, WH);
   return {
     defs: bodyClip,
