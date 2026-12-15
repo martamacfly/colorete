@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.13.0';
+export const APP_VERSION = '1.14.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -100,6 +100,32 @@ if (!PALETTES[settings.palette]) settings.palette = 'normal';
 if (!WORD_LANGS[settings.lang]) settings.lang = 'es';
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const COLORS = () => PALETTES[settings.palette].colors;
+
+// ---------------------------------------------------------------- estadísticas
+
+// Anónimas, con PostHog (js/stats.js). En local o con «no rastrear» no hacen nada.
+// De las fotos solo se cuenta que son una foto: nunca su nombre ni la imagen.
+const stat = (evento, props, salida) => window.stat?.(evento, props, salida);
+const statDrawing = (d) => (d ? { dibujo: d.photo ? 'foto' : d.id, nivel: d.photo ? 'foto' : d.level } : {});
+
+function statSetting(ajuste, valor) {
+  window.statAjustes?.({
+    idioma_palabras: settings.lang,
+    paleta: settings.palette,
+    voz_colores: settings.speak,
+    voz_dibujo: settings.sayDrawing,
+  });
+  stat('ajuste_cambiado', { ajuste, valor: String(valor) });
+}
+
+// Cuánto rato se pinta cada dibujo: desde que se abre hasta que se sale (o se oculta la app).
+let paintStart = 0;
+function statPaintEnd(salida = false) {
+  if (!paintStart || !state.drawing) return;
+  const minutos = Math.round(((Date.now() - paintStart) / 60000) * 10) / 10;
+  paintStart = 0;
+  stat('sesion_pintura', { ...statDrawing(state.drawing), minutos }, salida);
+}
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -258,6 +284,7 @@ $('#level-chips').addEventListener('click', (e) => {
   levelFilter = chip.dataset.level;
   $$('.chip').forEach((c) => c.classList.toggle('is-active', c === chip));
   renderDrawingGrid();
+  stat('filtro_nivel', { nivel: levelFilter });
 });
 
 el.drawingGrid.addEventListener('click', async (e) => {
@@ -296,6 +323,7 @@ el.worksGrid.addEventListener('click', async (e) => {
     const colorImg = await blobToImage(w.color);
     const lines = await linesCanvasFor(d);
     exportImage(composite(colorImg, lines, SIZE), d.name);
+    stat('imagen_descargada', { ...statDrawing(d), desde: 'mis_dibujos' });
   } else {
     location.hash = `#/obra/${id}`;
   }
@@ -335,6 +363,7 @@ function showEditor() {
 
 async function leaveEditor() {
   el.nameCard.hidden = true;
+  statPaintEnd();
   if (state.dirty) await save(true);
   state.drawing = null;
   state.workId = null;
@@ -410,10 +439,13 @@ async function prepare(drawing) {
 }
 
 async function openDrawing(drawing) {
+  statPaintEnd();
   state.workId = null;
   if (!(await prepare(drawing))) return;
   el.loading.hidden = true;
   introduceDrawing(drawing);
+  stat('dibujo_abierto', { ...statDrawing(drawing), origen: 'nuevo' });
+  paintStart = Date.now();
 }
 
 // ================================================================ tarjeta con el nombre del dibujo
@@ -469,6 +501,8 @@ async function openWork(id) {
   const img = await blobToImage(w.color);
   cctx.drawImage(img, 0, 0, SIZE, SIZE);
   el.loading.hidden = true;
+  stat('dibujo_abierto', { ...statDrawing(drawing), origen: 'mis_dibujos' });
+  paintStart = Date.now();
 }
 
 // ================================================================ vista (zoom y desplazamiento)
@@ -1041,15 +1075,18 @@ $('#set-speak').addEventListener('change', (e) => {
   settings.speak = e.target.checked;
   saveSettings();
   if (settings.speak) speak(colorWords(state.color));
+  statSetting('voz_colores', settings.speak);
 });
 $('#set-showname').addEventListener('change', (e) => {
   settings.showName = e.target.checked;
   saveSettings();
   el.colorName.hidden = !settings.showName;
+  statSetting('nombre_color', settings.showName);
 });
 $('#set-saydrawing').addEventListener('change', (e) => {
   settings.sayDrawing = e.target.checked;
   saveSettings();
+  statSetting('voz_dibujo', settings.sayDrawing);
 });
 $('#set-lang').addEventListener('click', (e) => {
   const opt = e.target.closest('[data-lang]');
@@ -1060,6 +1097,7 @@ $('#set-lang').addEventListener('click', (e) => {
   selectColor(state.color, { quiet: true });
   // Un ejemplo para oír cómo suena.
   speak(state.drawing ? drawingWords(state.drawing) : colorWords(state.color));
+  statSetting('idioma_palabras', settings.lang);
 });
 $('#set-palette').addEventListener('click', (e) => {
   const opt = e.target.closest('[data-palette]');
@@ -1071,6 +1109,7 @@ $('#set-palette').addEventListener('click', (e) => {
   if (!state.guided) state.color = COLORS()[0][0];
   renderPalette();
   renderSettings();
+  statSetting('paleta', settings.palette);
 });
 
 // ================================================================ colorear por números
@@ -1165,6 +1204,7 @@ function renderNumbers() {
   if (complete && !wasComplete) {
     toast('¡Muy bien! Has terminado el dibujo');
     speak(words('¡Muy bien! Lo has conseguido', 'Well done!'));
+    stat('por_numeros_terminado', statDrawing(state.drawing));
   }
   wasComplete = complete;
 }
@@ -1190,7 +1230,10 @@ function setGuided(on) {
 
 el.guided.addEventListener('click', () => {
   setGuided(!state.guided);
-  if (state.guided) speak(words('Pinta cada número con su color', 'Paint each number with its colour'));
+  if (state.guided) {
+    speak(words('Pinta cada número con su color', 'Paint each number with its colour'));
+    stat('por_numeros', statDrawing(state.drawing));
+  }
 });
 
 function wrongZone(zone) {
@@ -1202,6 +1245,7 @@ function wrongZone(zone) {
   }
   const en = EN_COLORS[zone.name];
   speak(words(`Aquí va el ${zone.n}: ${zone.name.toLowerCase()}`, `Here goes number ${zone.n}: ${en.toLowerCase()}`));
+  stat('por_numeros_ayuda', statDrawing(state.drawing));
 }
 
 // ================================================================ ficha para imprimir
@@ -1315,6 +1359,7 @@ $('#btn-sheet').addEventListener('click', () => {
   if (!state.drawing || !el.loading.hidden) return;
   renderSheetPreview();
   sheetDialog.showModal();
+  stat('ficha_abierta', statDrawing(state.drawing));
 });
 $('#sheet-case').addEventListener('click', (e) => {
   const b = e.target.closest('[data-case]');
@@ -1327,10 +1372,13 @@ sheetDialog.addEventListener('click', (e) => {
   if (e.target === sheetDialog) sheetDialog.close();
 });
 $('#sheet-download').addEventListener('click', () => {
-  if (sheetCanvas) exportImage(sheetCanvas, `ficha-${state.drawing.name}`);
+  if (!sheetCanvas) return;
+  exportImage(sheetCanvas, `ficha-${state.drawing.name}`);
+  stat('ficha', { ...statDrawing(state.drawing), accion: 'descargar', letra: sheetUpper ? 'mayusculas' : 'minusculas' });
 });
 $('#sheet-print').addEventListener('click', () => {
   if (!sheetCanvas) return;
+  stat('ficha', { ...statDrawing(state.drawing), accion: 'imprimir', letra: sheetUpper ? 'mayusculas' : 'minusculas' });
   const img = $('#print-sheet img');
   img.src = sheetCanvas.toDataURL('image/png');
   sheetDialog.close();
@@ -1373,6 +1421,7 @@ function renderMix() {
 }
 
 function openMix() {
+  stat('laboratorio_abierto');
   mix.pots = [null, null];
   $('#mix-paints').innerHTML = MIX_PAINTS.map(
     (p, i) => `<button class="mix-paint" data-paint="${i}" style="--c:${p[0]}"><i></i><span>${escapeHtml(wordsText(paintWords(p)))}</span></button>`
@@ -1396,6 +1445,7 @@ $('#mix-paints').addEventListener('click', (e) => {
     res.classList.add('is-new');
     // Aquí la voz es lo importante: dice la mezcla aunque los colores no se digan al pulsarlos.
     speak(mixSentence(mix.pots[0], mix.pots[1], r));
+    stat('mezcla', { mezcla: [mix.pots[0][1], mix.pots[1][1]].sort().join(' + '), resultado: r[1] });
   } else if (settings.speak) speak(paintWords(paint));
 });
 
@@ -1417,7 +1467,10 @@ $('#mix-again').addEventListener('click', () => {
 $('#mix-use').addEventListener('click', () => {
   const r = renderMix();
   mixDialog.close();
-  if (r) selectColor(r[0], { quiet: true });
+  if (r) {
+    selectColor(r[0], { quiet: true });
+    stat('mezcla_usada', { resultado: r[1] });
+  }
 });
 $('#mix-close').addEventListener('click', () => mixDialog.close());
 mixDialog.addEventListener('click', (e) => {
@@ -1495,6 +1548,7 @@ $('#photo-ok').addEventListener('click', async () => {
   }
   photoDialog.close();
   photoGray = null;
+  stat('foto_convertida');
   location.hash = `#/pintar/${id}`;
 });
 
@@ -1529,6 +1583,7 @@ async function save(silent = false) {
     if (location.hash.startsWith('#/pintar/')) history.replaceState(null, '', `#/obra/${id}`);
   }
   toast(silent ? 'Dibujo guardado en «Mis dibujos»' : '¡Guardado!');
+  stat('dibujo_guardado', { ...statDrawing(state.drawing), automatico: silent }, silent);
 }
 
 $('#btn-save').addEventListener('click', () => save());
@@ -1549,7 +1604,9 @@ async function exportImage(canvas, name) {
 }
 
 $('#btn-share').addEventListener('click', () => {
-  if (state.drawing) exportImage(composite(el.color, el.lines, SIZE), state.drawing.name);
+  if (!state.drawing) return;
+  exportImage(composite(el.color, el.lines, SIZE), state.drawing.name);
+  stat('imagen_descargada', { ...statDrawing(state.drawing), desde: 'editor' });
 });
 
 // ================================================================ utilidades
@@ -1564,7 +1621,13 @@ function toast(msg) {
 
 // Guarda si se cierra o se oculta la app con cambios sin guardar.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && state.dirty && !el.editor.hidden) save(true);
+  if (el.editor.hidden) return;
+  if (document.visibilityState === 'hidden') {
+    statPaintEnd(true);
+    if (state.dirty) save(true);
+  } else if (state.drawing && !paintStart) {
+    paintStart = Date.now(); // vuelve a la app con el dibujo abierto: empieza otro rato
+  }
 });
 
 // ================================================================ arranque

@@ -19,6 +19,8 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 - Las palabras (colores y dibujos) en español, en inglés o en los dos, para aprender vocabulario
 - Ajustes: decir el nombre del color en voz alta, mostrar el nombre del color y paletas adaptadas a daltonismo (rojo-verde y azul-amarillo)
 
+Estadísticas de uso anónimas y sin cookies con PostHog (`js/stats.js`), como en Bingame y piconeratech.com: no se envían fotos, dibujos ni nombres, y en local no se mide (salvo con `localStorage` `ph-dev=1`).
+
 Es HTML, CSS y JavaScript sin dependencias. Para probarlo en local:
 
 ```
