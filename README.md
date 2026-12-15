@@ -15,7 +15,6 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 - Al abrir un dibujo, su nombre aparece en grande y se dice en voz alta
 - Laboratorio para mezclar colores: rojo, amarillo, azul, blanco y negro de dos en dos («amarillo y azul hacen verde»)
 - Colorear por números en los 52 dibujos fáciles y medios (marcados con «123»): cada zona solo admite su color y la voz ayuda si se equivoca
-- Álbum de pegatinas («Pegatinas»): 11 logros que se ganan pintando y mezclando colores
 - Ficha para imprimir (A4): el dibujo en blanco y su nombre para copiarlo, repasarlo y escribirlo, en mayúsculas o minúsculas
 - Las palabras (colores y dibujos) en español, en inglés o en los dos, para aprender vocabulario
 - Ajustes: decir el nombre del color en voz alta, mostrar el nombre del color y paletas adaptadas a daltonismo (rojo-verde y azul-amarillo)

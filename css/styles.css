@@ -321,46 +321,6 @@ button {
   #print-sheet img { display: block; width: 100%; height: auto; }
 }
 
-/* Pegatinas */
-.sticker-head { margin: 4px 0 18px; font-size: 18px; color: var(--muted); }
-.sticker-head strong { color: var(--ink); }
-.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.sticker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 18px 12px;
-  border-radius: var(--radius);
-  background: #f4e9dd;
-  text-align: center;
-  color: var(--muted);
-}
-.sticker.is-on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
-.st-icon {
-  display: grid;
-  place-items: center;
-  width: 78px;
-  height: 78px;
-  margin-bottom: 6px;
-  border-radius: 50%;
-  background: #e9dccf;
-  font-size: 40px;
-  font-weight: 900;
-  color: #cbb9a7;
-}
-.sticker.is-on .st-icon { background: #fff4e0; font-size: 46px; box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--accent); }
-.sticker strong { font-size: 16px; }
-.sticker small { font-size: 13px; line-height: 1.3; }
-.sticker-sheet { text-align: center; width: min(380px, calc(100vw - 32px)); }
-.sticker-sheet h2 { margin: 6px 0 4px; }
-.sticker-sheet .sheet-actions { justify-content: center; }
-.sticker-new { margin: 0; font-weight: 900; font-size: 20px; color: var(--accent); }
-.sticker-big { font-size: 96px; line-height: 1.2; animation: sticker-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
-@keyframes sticker-pop {
-  from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
-}
-
 /* Colorear por números */
 .num-btn { font-weight: 900; font-size: 15px; letter-spacing: -0.02em; }
 .num-btn.is-active { background: var(--accent); color: #fff; }

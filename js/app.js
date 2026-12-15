@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.11.0';
+export const APP_VERSION = '1.12.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -242,9 +242,7 @@ function setTab(tab) {
   $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.tab === tab));
   $('#view-dibujos').hidden = tab !== 'dibujos';
   $('#view-mis').hidden = tab !== 'mis';
-  $('#view-pegatinas').hidden = tab !== 'pegatinas';
   if (tab === 'mis') renderWorks();
-  else if (tab === 'pegatinas') renderStickers();
   else renderDrawingGrid();
 }
 
@@ -320,7 +318,7 @@ async function route() {
   if (!el.editor.hidden) await leaveEditor();
   el.editor.hidden = true;
   el.home.hidden = false;
-  setTab(section === 'mis' || section === 'pegatinas' ? section : 'dibujos');
+  setTab(section === 'mis' ? section : 'dibujos');
 }
 
 window.addEventListener('hashchange', route);
@@ -624,10 +622,7 @@ function endPointer(e) {
     const p = toCanvas(e.clientX, e.clientY);
     if (p.x >= 0 && p.y >= 0 && p.x < SIZE && p.y < SIZE) fillAt(p.x, p.y);
   }
-  if (mode === 'draw') {
-    state.redo = [];
-    if (state.tool === 'brush') onPainted();
-  }
+  if (mode === 'draw') state.redo = [];
   if (pointers.size === 0) {
     mode = 'none';
     updateHistoryButtons();
@@ -827,7 +822,6 @@ function fillAt(fx, fy) {
   cctx.putImageData(img, minX, minY);
   state.dirty = true;
   updateHistoryButtons();
-  onPainted();
 }
 
 // ---------------------------------------------------------------- deshacer
@@ -1167,9 +1161,6 @@ function renderNumbers() {
   if (complete && !wasComplete) {
     toast('¡Muy bien! Has terminado el dibujo');
     speak(words('¡Muy bien! Lo has conseguido', 'Well done!'));
-    record((st) => {
-      if (!st.guided.includes(state.drawing.id)) st.guided.push(state.drawing.id);
-    });
   }
   wasComplete = complete;
 }
@@ -1207,86 +1198,6 @@ function wrongZone(zone) {
   }
   const en = EN_COLORS[zone.name];
   speak(words(`Aquí va el ${zone.n}: ${zone.name.toLowerCase()}`, `Here goes number ${zone.n}: ${en.toLowerCase()}`));
-}
-
-// ================================================================ colores usados
-
-/** El nombre de un color de la paleta, sin el «parecido a». */
-function plainName(hex) {
-  const named = ALL_NAMED.find(([c]) => c.toLowerCase() === hex.toLowerCase());
-  return named ? named[1] : null;
-}
-
-/** Apunta el color usado (para la pegatina de los colores). */
-function onPainted() {
-  const used = plainName(state.color);
-  if (used && !stats.colors.includes(used)) record((st) => st.colors.push(used));
-}
-
-// ================================================================ pegatinas
-
-// Lo que se ha hecho (para ganar pegatinas). Se guarda en el dispositivo y no se pierde al borrar dibujos.
-const STATS_KEY = 'colorete-stats';
-const stats = Object.assign(
-  { saved: [], levels: [], guided: [], mixes: [], colors: [], photos: 0, stickers: {} },
-  JSON.parse(localStorage.getItem(STATS_KEY) || '{}')
-);
-
-const STICKERS = [
-  { id: 'primer-dibujo', icon: '🎨', name: 'Primer dibujo', how: 'Guarda tu primer dibujo', ok: (s) => s.saved.length >= 1 },
-  { id: 'cinco-dibujos', icon: '🖼️', name: 'Pequeño artista', how: 'Guarda 5 dibujos', ok: (s) => s.saved.length >= 5 },
-  { id: 'diez-dibujos', icon: '🏆', name: 'Gran artista', how: 'Guarda 10 dibujos', ok: (s) => s.saved.length >= 10 },
-  { id: 'niveles', icon: '🧭', name: 'Explorador', how: 'Guarda un dibujo fácil, uno medio y uno difícil', ok: (s) => ['facil', 'medio', 'dificil'].every((l) => s.levels.includes(l)) },
-  { id: 'por-numeros', icon: '🔢', name: 'Por números', how: 'Termina un dibujo por números', ok: (s) => s.guided.length >= 1 },
-  { id: 'numeros-5', icon: '⭐', name: 'Estrella de los números', how: 'Termina 5 dibujos por números', ok: (s) => s.guided.length >= 5 },
-  { id: 'mezcla', icon: '🧪', name: 'Primera mezcla', how: 'Mezcla dos colores en el laboratorio', ok: (s) => s.mixes.length >= 1 },
-  { id: 'mezclas', icon: '🌈', name: 'Sabio de las mezclas', how: 'Descubre las 10 mezclas del laboratorio', ok: (s) => s.mixes.length >= Object.keys(MIXES).length },
-  { id: 'colores-10', icon: '🖍️', name: 'Muchos colores', how: 'Pinta con 10 colores distintos', ok: (s) => s.colors.length >= 10 },
-  { id: 'colores-todos', icon: '🦄', name: 'Todos los colores', how: 'Pinta con los 24 colores de la paleta normal', ok: (s) => PALETTES.normal.colors.every(([, n]) => s.colors.includes(n)) },
-  { id: 'foto', icon: '📷', name: 'Fotógrafo', how: 'Convierte una foto en dibujo', ok: (s) => s.photos >= 1 },
-];
-
-const stickerQueue = [];
-const stickerDialog = $('#sticker-dialog');
-
-/** Apunta algo hecho y da las pegatinas nuevas que toquen. */
-function record(change) {
-  change(stats);
-  const fresh = STICKERS.filter((k) => !stats.stickers[k.id] && k.ok(stats));
-  for (const k of fresh) stats.stickers[k.id] = Date.now();
-  localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  if (fresh.length) {
-    stickerQueue.push(...fresh);
-    if (!stickerDialog.open) showNextSticker();
-  }
-}
-
-function showNextSticker() {
-  const k = stickerQueue.shift();
-  if (!k) return;
-  $('#sticker-icon').textContent = k.icon;
-  $('#sticker-name').textContent = k.name;
-  $('#sticker-how').textContent = k.how;
-  // Otro diálogo abierto (mezclas, ajustes) queda debajo: el de la pegatina va encima.
-  stickerDialog.showModal();
-  speak(words(`¡Pegatina nueva! ${k.name}`, 'New sticker!'), { queue: true });
-}
-
-$('#sticker-ok').addEventListener('click', () => stickerDialog.close());
-stickerDialog.addEventListener('close', () => setTimeout(showNextSticker, 250));
-
-function renderStickers() {
-  const got = STICKERS.filter((k) => stats.stickers[k.id]).length;
-  $('#sticker-count').textContent = `${got} de ${STICKERS.length}`;
-  $('#sticker-grid').innerHTML = STICKERS.map((k) => {
-    const on = !!stats.stickers[k.id];
-    return `
-      <div class="sticker${on ? ' is-on' : ''}">
-        <span class="st-icon" aria-hidden="true">${on ? k.icon : '?'}</span>
-        <strong>${on ? k.name : '???'}</strong>
-        <small>${k.how}</small>
-      </div>`;
-  }).join('');
 }
 
 // ================================================================ ficha para imprimir
@@ -1481,8 +1392,6 @@ $('#mix-paints').addEventListener('click', (e) => {
     res.classList.add('is-new');
     // Aquí la voz es lo importante: dice la mezcla aunque los colores no se digan al pulsarlos.
     speak(mixSentence(mix.pots[0], mix.pots[1], r));
-    const key = [mix.pots[0][1], mix.pots[1][1]].sort().join('+');
-    if (MIXES[key] && !stats.mixes.includes(key)) record((st) => st.mixes.push(key));
   } else if (settings.speak) speak(paintWords(paint));
 });
 
@@ -1576,7 +1485,6 @@ $('#photo-ok').addEventListener('click', async () => {
   const [lines, thumb] = await Promise.all([toBlob(photoCanvas.lines), toBlob(thumbC)]);
   try {
     await photos.put({ id, name, lines, thumb, created: Date.now() });
-    record((st) => st.photos++);
   } catch {
     toast('No se ha podido guardar la foto 😕');
     return;
@@ -1617,10 +1525,6 @@ async function save(silent = false) {
     if (location.hash.startsWith('#/pintar/')) history.replaceState(null, '', `#/obra/${id}`);
   }
   toast(silent ? 'Dibujo guardado en «Mis dibujos»' : '¡Guardado!');
-  record((st) => {
-    if (!st.saved.includes(id)) st.saved.push(id);
-    if (!st.levels.includes(state.drawing.level)) st.levels.push(state.drawing.level);
-  });
 }
 
 $('#btn-save').addEventListener('click', () => save());
@@ -1665,18 +1569,8 @@ renderPalette();
 updateHistoryButtons();
 route();
 
-// La primera vez con pegatinas: los dibujos que ya estaban guardados también cuentan (sin celebrarlo).
-if (!localStorage.getItem(STATS_KEY)) {
-  store.all().then((works) => {
-    for (const w of works) {
-      if (!stats.saved.includes(w.id)) stats.saved.push(w.id);
-      const level = getBuiltIn(w.drawingId)?.level;
-      if (level && !stats.levels.includes(level)) stats.levels.push(level);
-    }
-    for (const k of STICKERS) if (!stats.stickers[k.id] && k.ok(stats)) stats.stickers[k.id] = Date.now();
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  }).catch(() => {});
-}
+// Lo que guardaban las pegatinas (ya no existen).
+localStorage.removeItem('colorete-stats');
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
