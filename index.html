@@ -59,6 +59,7 @@
       <div class="color-name" id="color-name" hidden><i></i><span></span></div>
       <div class="spacer"></div>
       <div class="ed-actions">
+      <button class="icon-btn num-btn" id="btn-guided" aria-label="Colorear por números" title="Colorear por números" aria-pressed="false" hidden>123</button>
       <button class="icon-btn" id="btn-zoom" aria-label="Ver entero" hidden>
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8 11h6"/></svg>
       </button>
@@ -106,6 +107,7 @@
         <div id="stage">
           <canvas id="c-color"></canvas>
           <canvas id="c-lines"></canvas>
+          <canvas id="c-nums"></canvas>
         </div>
         <div class="brush-cursor" id="brush-cursor" hidden></div>
         <div class="loading" id="loading">Cargando…</div>

@@ -2198,6 +2198,37 @@ export const EN_NAMES = {
   'mosaico-flores': 'Flower mosaic',
 };
 
+// Colorear por números: un punto dentro de cada zona (en el viewBox de 600x600) y el
+// color que le toca. Las zonas sin punto (el fondo, las nubes…) se pintan como se quiera.
+export const GUIDES = {
+  sol: [[299,148,'Naranja'], [223,168,'Naranja'], [376,168,'Naranja'], [299,218,'Amarillo'], [168,223,'Naranja'], [431,223,'Naranja'], [148,299,'Naranja'], [452,299,'Naranja'], [215,325,'Rosa'], [385,325,'Rosa'], [168,376,'Naranja'], [431,376,'Naranja'], [223,431,'Naranja'], [376,431,'Naranja'], [299,452,'Naranja']],
+  casa: [[230,233,'Rojo'], [402,162,'Marrón'], [299,215,'Azul claro'], [199,460,'Amarillo'], [192,347,'Azul claro'], [227,347,'Azul claro'], [372,347,'Azul claro'], [407,347,'Azul claro'], [192,382,'Azul claro'], [227,382,'Azul claro'], [372,382,'Azul claro'], [407,382,'Azul claro'], [299,439,'Marrón']],
+  pez: [[290,186,'Amarillo'], [332,299,'Naranja'], [496,299,'Naranja'], [306,409,'Amarillo']],
+  flor: [[299,112,'Rosa'], [208,167,'Rosa'], [392,167,'Rosa'], [299,182,'Amarillo'], [392,272,'Rosa'], [208,272,'Rosa'], [296,326,'Rosa'], [368,345,'Verde'], [233,385,'Verde'], [299,379,'Verde'], [224,458,'Marrón'], [277,524,'Naranja']],
+  corazon: [[503,113,'Rosa'], [107,125,'Rosa'], [428,256,'Rojo'], [200,352,'Rosa'], [400,352,'Rosa'], [86,496,'Rosa'], [514,503,'Rosa']],
+  estrella: [[89,95,'Naranja'], [519,110,'Naranja'], [299,241,'Amarillo'], [239,344,'Rosa'], [359,344,'Rosa'], [514,505,'Naranja'], [89,499,'Naranja']],
+  manzana: [[305,139,'Marrón'], [389,142,'Verde'], [379,254,'Rojo']],
+  globos: [[428,177,'Azul'], [185,166,'Rojo'], [304,265,'Amarillo'], [269,521,'Rosa'], [331,521,'Rosa']],
+  helado: [[299,95,'Rojo'], [279,152,'Marrón'], [290,232,'Rosa'], [245,361,'Canela'], [281,361,'Canela'], [317,361,'Canela'], [353,361,'Canela'], [263,379,'Canela'], [299,379,'Canela'], [335,379,'Canela'], [281,397,'Canela'], [317,397,'Canela'], [263,415,'Canela'], [299,415,'Canela'], [335,415,'Canela'], [281,433,'Canela'], [317,433,'Canela'], [299,451,'Canela'], [281,469,'Canela'], [317,469,'Canela'], [299,487,'Canela'], [299,523,'Canela']],
+  arcoiris: [[509,89,'Amarillo'], [494,343,'Rojo'], [137,359,'Amarillo'], [248,297,'Azul']],
+  luna: [[449,95,'Naranja'], [205,410,'Amarillo'], [530,235,'Naranja'], [127,317,'Rosa'], [479,500,'Naranja'], [110,530,'Naranja']],
+  seta: [[344,308,'Rojo'], [259,484,'Canela']],
+  caracol: [[500,90,'Amarillo'], [424,241,'Naranja'], [134,388,'Verde claro']],
+  cupcake: [[100,119,'Amarillo'], [299,161,'Rojo'], [335,278,'Rosa'], [217,388,'Azul claro'], [383,388,'Azul claro'], [259,392,'Azul claro'], [341,392,'Azul claro'], [299,392,'Azul claro'], [490,479,'Amarillo']],
+  mariquita: [[299,93,'Negro'], [248,323,'Rojo'], [352,323,'Rojo'], [209,254,'Negro'], [389,254,'Negro'], [190,374,'Negro'], [410,374,'Negro'], [257,455,'Negro'], [341,455,'Negro'], [214,526,'Verde']],
+  arbol: [[325,235,'Verde'], [329,149,'Rojo'], [200,205,'Rojo'], [419,224,'Rojo'], [260,290,'Rojo'], [380,299,'Rojo'], [296,526,'Marrón']],
+  pelota: [[89,89,'Amarillo'], [299,284,'Azul'], [173,278,'Amarillo'], [427,278,'Amarillo'], [109,268,'Rojo'], [490,268,'Rojo'], [269,535,'Gris']],
+  regalo: [[520,100,'Amarillo'], [223,176,'Rojo'], [376,176,'Rojo'], [299,197,'Rojo'], [145,235,'Azul'], [390,235,'Azul'], [299,242,'Rojo'], [233,337,'Azul'], [299,295,'Rojo'], [365,338,'Azul'], [150,400,'Rojo'], [345,400,'Rojo'], [238,456,'Azul'], [369,464,'Azul']],
+  nube: [[299,169,'Azul claro'], [220,245,'Rosa'], [380,245,'Rosa'], [179,382,'Azul'], [419,382,'Azul'], [299,412,'Azul'], [239,502,'Azul'], [359,502,'Azul']],
+  pato: [[355,230,'Amarillo'], [476,261,'Naranja'], [371,280,'Rosa'], [464,278,'Naranja'], [152,314,'Amarillo'], [403,383,'Amarillo'], [280,386,'Naranja'], [49,494,'Celeste'], [40,564,'Azul']],
+  cometa: [[223,200,'Rojo'], [376,200,'Azul'], [232,264,'Amarillo'], [367,264,'Verde']],
+  tarta: [[239,153,'Naranja'], [299,153,'Naranja'], [359,153,'Naranja'], [239,212,'Azul claro'], [299,212,'Azul claro'], [359,212,'Azul claro'], [200,268,'Rosa'], [262,317,'Marrón'], [149,383,'Rosa'], [202,436,'Marrón'], [248,518,'Gris']],
+  fresa: [[299,204,'Verde'], [187,283,'Rojo']],
+  piruleta: [[89,89,'Amarillo'], [188,181,'Rosa'], [249,380,'Azul claro'], [350,380,'Azul claro'], [299,379,'Azul'], [299,409,'Azul'], [509,470,'Amarillo']],
+  pollito: [[299,212,'Amarillo'], [232,290,'Rosa'], [368,290,'Rosa'], [280,438,'Canela']],
+  cactus: [[278,133,'Rosa'], [320,131,'Rosa'], [299,201,'Verde'], [407,266,'Verde'], [192,307,'Verde'], [204,419,'Marrón'], [266,494,'Naranja']],
+};
+
 export function getDrawing(id) {
   return DRAWINGS.find((d) => d.id === id);
 }

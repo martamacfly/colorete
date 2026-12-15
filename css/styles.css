@@ -294,7 +294,49 @@ button {
   height: 100%;
   touch-action: none;
 }
-#c-lines { pointer-events: none; }
+#c-lines, #c-nums { pointer-events: none; }
+
+/* Colorear por números */
+.num-btn { font-weight: 900; font-size: 15px; letter-spacing: -0.02em; }
+.num-btn.is-active { background: var(--accent); color: #fff; }
+.swatch.num { position: relative; display: grid; place-items: center; }
+.swatch.num b {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.7), 0 0 1px #000;
+}
+.swatch.num.is-done::after {
+  content: '✓';
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2a9d8f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 20px;
+  text-align: center;
+}
+.swatch.num.is-hint { animation: num-hint 0.5s ease 2; }
+@keyframes num-hint {
+  50% { transform: scale(1.3); }
+}
+.thumb { position: relative; }
+.num-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
 
 .loading {
   position: absolute;

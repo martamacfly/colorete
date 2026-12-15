@@ -1,8 +1,8 @@
-import { DRAWINGS, LEVELS, EN_NAMES, getDrawing as getBuiltIn, renderSVG } from './drawings.js';
+import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG } from './drawings.js';
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -123,11 +123,14 @@ const el = {
   toast: $('#toast'),
   colorName: $('#color-name'),
   nameCard: $('#name-card'),
+  nums: $('#c-nums'),
+  guided: $('#btn-guided'),
 };
 
 const cctx = el.color.getContext('2d', { willReadFrequently: true });
 const lctx = el.lines.getContext('2d', { willReadFrequently: true });
-for (const c of [el.color, el.lines]) {
+const nctx = el.nums.getContext('2d');
+for (const c of [el.color, el.lines, el.nums]) {
   c.width = SIZE;
   c.height = SIZE;
 }
@@ -144,6 +147,8 @@ const state = {
   linesAlpha: null,
   view: { s: 1, tx: 0, ty: 0, side: 0, bx: 0, by: 0 },
   loadToken: 0,
+  zones: [], // colorear por números: [{ n, hex, name, x, y, size }]
+  guided: false,
 };
 
 // ================================================================ dibujos (de serie y fotos)
@@ -196,7 +201,7 @@ async function renderDrawingGrid() {
     .map(
       (d) => `
       <button class="card" data-drawing="${d.id}">
-        <div class="thumb">${renderSVG(d)}</div>
+        <div class="thumb">${renderSVG(d)}${GUIDES[d.id] ? '<span class="num-badge" title="Se puede colorear por números">123</span>' : ''}</div>
         <div class="card-info"><span>${d.name}</span><span class="stars">${starsFor(d.level)}</span></div>
       </button>`
     )
@@ -385,6 +390,7 @@ async function prepare(drawing) {
   state.redo = [];
   state.dirty = false;
   el.title.textContent = drawing.name;
+  el.guided.hidden = true; // hasta que estén las zonas
   resetView();
   cctx.clearRect(0, 0, SIZE, SIZE);
   lctx.clearRect(0, 0, SIZE, SIZE);
@@ -392,6 +398,9 @@ async function prepare(drawing) {
   if (token !== state.loadToken) return false;
   lctx.drawImage(lines, 0, 0);
   state.linesAlpha = lines.alpha;
+  state.zones = buildZones(drawing);
+  el.guided.hidden = !state.zones.length;
+  setGuided(false);
   updateHistoryButtons();
   return true;
 }
@@ -693,7 +702,8 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function fillAt(fx, fy) {
+/** El hueco (sin línea) más cercano a un punto, o null si está todo tapado. */
+function nearestFree(fx, fy, maxR = 10) {
   const W = SIZE;
   const la = state.linesAlpha;
   let x = fx | 0;
@@ -702,7 +712,7 @@ function fillAt(fx, fy) {
   // Si se ha tocado justo una línea, busca el hueco más cercano.
   if (la[y * W + x] >= LINE_T) {
     let found = false;
-    for (let r = 1; r <= 10 && !found; r++) {
+    for (let r = 1; r <= maxR && !found; r++) {
       for (let dy = -r; dy <= r && !found; dy++) {
         for (let dx = -r; dx <= r && !found; dx++) {
           const nx = x + dx;
@@ -715,9 +725,15 @@ function fillAt(fx, fy) {
         }
       }
     }
-    if (!found) return;
+    if (!found) return null;
   }
+  return { x, y };
+}
 
+/** La zona cerrada que contiene (x, y): una máscara con 1 dentro y su rectángulo. */
+function floodRegion(x, y) {
+  const W = SIZE;
+  const la = state.linesAlpha;
   const region = new Uint8Array(W * W);
   const free = (i) => la[i] < LINE_T && !region[i];
   let minX = x, maxX = x, minY = y, maxY = y;
@@ -748,6 +764,24 @@ function fillAt(fx, fy) {
     }
     if (sy < minY) minY = sy;
     if (sy > maxY) maxY = sy;
+  }
+  return { region, minX, maxX, minY, maxY };
+}
+
+function fillAt(fx, fy) {
+  const W = SIZE;
+  const la = state.linesAlpha;
+  const start = nearestFree(fx, fy);
+  if (!start) return;
+  const { x, y } = start;
+  const flood = floodRegion(x, y);
+  const { region } = flood;
+  let { minX, maxX, minY, maxY } = flood;
+
+  // Por números: cada zona numerada solo admite su color.
+  if (state.guided) {
+    const zone = state.zones.find((z) => region[z.y * W + z.x]);
+    if (zone && zone.hex !== state.color) return wrongZone(zone);
   }
 
   // Extiende el color 2 píxeles bajo la línea para que no quede un borde blanco.
@@ -804,6 +838,7 @@ function pushUndo() {
 function updateHistoryButtons() {
   el.undo.disabled = state.undo.length === 0;
   el.redo.disabled = state.redo.length === 0;
+  renderNumbers();
 }
 
 el.undo.addEventListener('click', () => {
@@ -853,6 +888,15 @@ $('#sizes').style.visibility = 'hidden';
 const FLASK_ICON = '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3"/><path d="M7 15h10"/></svg>';
 
 function renderPalette() {
+  if (state.guided) {
+    el.palette.innerHTML = legend()
+      .map(
+        (z) => `<button class="swatch num" data-color="${z.hex}" data-num="${z.n}" style="--c:${z.hex}" aria-label="${z.n}: ${escapeHtml(colorNameOf(z.hex))}" title="${escapeHtml(colorNameOf(z.hex))}"><b>${z.n}</b></button>`
+      )
+      .join('');
+    selectColor(state.color, { quiet: true });
+    return;
+  }
   el.palette.innerHTML =
     COLORS()
       .map(([c, n]) => `<button class="swatch" data-color="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`)
@@ -1019,10 +1063,141 @@ $('#set-palette').addEventListener('click', (e) => {
   // Con una paleta para daltonismo, el nombre del color ayuda mucho: se activa solo.
   if (settings.palette !== 'normal') settings.showName = true;
   saveSettings();
-  state.color = COLORS()[0][0];
+  if (!state.guided) state.color = COLORS()[0][0];
   renderPalette();
   renderSettings();
 });
+
+// ================================================================ colorear por números
+
+const hexOfName = (name) => (PALETTES.normal.colors.find(([, n]) => n === name) || ALL_NAMED.find(([, n]) => n === name))[0];
+
+/** Las zonas numeradas del dibujo: el número sale del orden en que aparece cada color. */
+function buildZones(drawing) {
+  const guide = !drawing.photo && GUIDES[drawing.id];
+  if (!guide) return [];
+  const order = [];
+  const zones = [];
+  for (const [gx, gy, name] of guide) {
+    const p = nearestFree((gx * SIZE) / 600, (gy * SIZE) / 600, 30);
+    if (!p) continue;
+    if (!order.includes(name)) order.push(name);
+    zones.push({ n: order.indexOf(name) + 1, hex: hexOfName(name), name, ...labelSpot(p) });
+  }
+  return zones;
+}
+
+/** Dónde va el número: en el centro de la zona si cabe bien allí; si no, en el punto marcado. */
+function labelSpot(p) {
+  const { region, minX, maxX, minY, maxY } = floodRegion(p.x, p.y);
+  let sx = 0, sy = 0, n = 0;
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (region[y * SIZE + x]) { sx += x; sy += y; n++; }
+    }
+  }
+  const room = roomAround(p.x, p.y);
+  const cx = Math.round(sx / n);
+  const cy = Math.round(sy / n);
+  if (region[cy * SIZE + cx]) {
+    const cRoom = roomAround(cx, cy);
+    if (cRoom >= room * 0.7) return { x: cx, y: cy, size: cRoom };
+  }
+  return { x: p.x, y: p.y, size: room };
+}
+
+/** Lo lejos que está la línea más cercana: sirve para que el número quepa en su zona. */
+function roomAround(x, y) {
+  const la = state.linesAlpha;
+  for (let r = 2; r < 70; r += 2) {
+    for (let a = 0; a < 16; a++) {
+      const nx = Math.round(x + r * Math.cos((a * Math.PI) / 8));
+      const ny = Math.round(y + r * Math.sin((a * Math.PI) / 8));
+      if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || la[ny * SIZE + nx] >= LINE_T) return r;
+    }
+  }
+  return 70;
+}
+
+const legend = () => {
+  const seen = new Map();
+  for (const z of state.zones) if (!seen.has(z.n)) seen.set(z.n, z);
+  return [...seen.values()];
+};
+
+function zoneDone(z) {
+  const d = cctx.getImageData(z.x, z.y, 1, 1).data;
+  const [r, g, b] = hexToRgb(z.hex);
+  return d[3] > 200 && Math.abs(d[0] - r) < 8 && Math.abs(d[1] - g) < 8 && Math.abs(d[2] - b) < 8;
+}
+
+let wasComplete = false;
+
+function renderNumbers() {
+  nctx.clearRect(0, 0, SIZE, SIZE);
+  if (!state.guided) return;
+  let left = 0;
+  nctx.textAlign = 'center';
+  nctx.textBaseline = 'middle';
+  nctx.lineJoin = 'round';
+  for (const z of state.zones) {
+    if (zoneDone(z)) continue;
+    left++;
+    const fs = Math.max(22, Math.min(56, z.size * 1.3));
+    nctx.font = `900 ${fs}px ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif`;
+    nctx.lineWidth = fs / 5;
+    nctx.strokeStyle = '#fff';
+    nctx.strokeText(z.n, z.x, z.y);
+    nctx.fillStyle = '#5a5363';
+    nctx.fillText(z.n, z.x, z.y);
+  }
+  // Los colores de la leyenda ya terminados llevan un ✓.
+  for (const z of legend()) {
+    const sw = el.palette.querySelector(`[data-num="${z.n}"]`);
+    if (sw) sw.classList.toggle('is-done', state.zones.every((o) => o.n !== z.n || zoneDone(o)));
+  }
+  const complete = left === 0;
+  if (complete && !wasComplete) {
+    toast('¡Muy bien! Has terminado el dibujo');
+    speak(words('¡Muy bien! Lo has conseguido', 'Well done!'));
+  }
+  wasComplete = complete;
+}
+
+function setGuided(on) {
+  state.guided = on && state.zones.length > 0;
+  el.guided.classList.toggle('is-active', state.guided);
+  el.guided.setAttribute('aria-pressed', state.guided);
+  wasComplete = state.guided && state.zones.every(zoneDone);
+  if (state.guided) {
+    state.color = legend()[0].hex;
+    renderPalette();
+    // Con el cubo es donde se nota el número.
+    $$('.tool').forEach((t) => t.classList.toggle('is-active', t.dataset.tool === 'fill'));
+    state.tool = 'fill';
+    $('#sizes').style.visibility = 'hidden';
+  } else {
+    if (!COLORS().some(([c]) => c === state.color)) state.color = COLORS()[0][0];
+    renderPalette();
+  }
+  renderNumbers();
+}
+
+el.guided.addEventListener('click', () => {
+  setGuided(!state.guided);
+  if (state.guided) speak(words('Pinta cada número con su color', 'Paint each number with its colour'));
+});
+
+function wrongZone(zone) {
+  const sw = el.palette.querySelector(`[data-num="${zone.n}"]`);
+  if (sw) {
+    sw.classList.remove('is-hint');
+    void sw.offsetWidth;
+    sw.classList.add('is-hint');
+  }
+  const en = EN_COLORS[zone.name];
+  speak(words(`Aquí va el ${zone.n}: ${zone.name.toLowerCase()}`, `Here goes number ${zone.n}: ${en.toLowerCase()}`));
+}
 
 // ================================================================ laboratorio de mezclas
 
