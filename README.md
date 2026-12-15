@@ -14,7 +14,7 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 - Guarda los dibujos en el dispositivo («Mis dibujos») y los descarga o comparte como PNG
 - Al abrir un dibujo, su nombre aparece en grande y se dice en voz alta
 - Laboratorio para mezclar colores: rojo, amarillo, azul, blanco y negro de dos en dos («amarillo y azul hacen verde»)
-- Colorear por números en los 26 dibujos fáciles (marcados con «123»): cada zona solo admite su color y la voz ayuda si se equivoca
+- Colorear por números en los 52 dibujos fáciles y medios (marcados con «123»): cada zona solo admite su color y la voz ayuda si se equivoca
 - Retos con la voz («¿Puedes pintar dos cosas de color azul?»): practica los colores y a contar
 - Álbum de pegatinas («Pegatinas»): 13 logros que se ganan pintando, mezclando y superando retos
 - Ficha para imprimir (A4): el dibujo en blanco y su nombre para copiarlo, repasarlo y escribirlo, en mayúsculas o minúsculas
