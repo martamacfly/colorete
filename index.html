@@ -109,6 +109,7 @@
         </div>
         <div class="brush-cursor" id="brush-cursor" hidden></div>
         <div class="loading" id="loading">Cargando…</div>
+        <button class="name-card" id="name-card" hidden aria-live="polite"><span class="nc-words"></span></button>
       </div>
 
       <div class="palette" id="palette"></div>
@@ -152,6 +153,16 @@
       <span>Mostrar el nombre del color<small>Aparece arriba mientras pintas</small></span>
       <input type="checkbox" id="set-showname"><i class="switch"></i>
     </label>
+
+    <h3>Dibujos</h3>
+    <label class="switch-row">
+      <span>Decir el nombre del dibujo al abrirlo<small>Aparece en grande y lo dice en voz alta. Toca el título para oírlo otra vez</small></span>
+      <input type="checkbox" id="set-saydrawing"><i class="switch"></i>
+    </label>
+
+    <h3>Idioma de las palabras</h3>
+    <p class="set-note">Los nombres de los colores y de los dibujos</p>
+    <div class="palette-options" id="set-lang"></div>
 
     <h3>Paleta adaptada a daltonismo</h3>
     <div class="palette-options" id="set-palette"></div>

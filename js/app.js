@@ -1,8 +1,8 @@
-import { DRAWINGS, LEVELS, getDrawing as getBuiltIn, renderSVG } from './drawings.js';
+import { DRAWINGS, LEVELS, EN_NAMES, getDrawing as getBuiltIn, renderSVG } from './drawings.js';
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -46,14 +46,35 @@ const PALETTES = {
 };
 const ALL_NAMED = Object.values(PALETTES).flatMap((p) => p.colors);
 
+// Nombre de cada color en inglés (para el ajuste «Idioma de las palabras»).
+const EN_COLORS = {
+  'Rojo': 'Red', 'Coral': 'Coral', 'Rosa': 'Pink', 'Rosa claro': 'Light pink', 'Naranja': 'Orange',
+  'Dorado': 'Gold', 'Amarillo': 'Yellow', 'Vainilla': 'Vanilla', 'Verde': 'Green', 'Verde claro': 'Light green',
+  'Verde azulado': 'Teal', 'Verde oscuro': 'Dark green', 'Celeste': 'Sky blue', 'Azul claro': 'Light blue',
+  'Azul': 'Blue', 'Azul oscuro': 'Dark blue', 'Morado': 'Purple', 'Lila': 'Lilac', 'Marrón': 'Brown',
+  'Canela': 'Tan', 'Melocotón': 'Peach', 'Blanco': 'White', 'Gris': 'Grey', 'Negro': 'Black',
+  'Bermellón': 'Vermilion', 'Amarillo claro': 'Light yellow', 'Azul cielo': 'Sky blue', 'Menta': 'Mint',
+  'Arena': 'Sand', 'Granate': 'Maroon', 'Fucsia': 'Fuchsia', 'Turquesa': 'Turquoise',
+  'Turquesa claro': 'Light turquoise', 'Azul petróleo': 'Petrol blue', 'Beige': 'Beige',
+  'Gris claro': 'Light grey', 'Gris oscuro': 'Dark grey',
+};
+
+// En qué idioma se dicen y se muestran los nombres de dibujos y colores.
+const WORD_LANGS = {
+  es: { name: 'Español' },
+  en: { name: 'Inglés', desc: 'Para aprender palabras en inglés' },
+  both: { name: 'Español e inglés', desc: 'Primero en español y luego en inglés' },
+};
+
 // ---------------------------------------------------------------- ajustes
 
 const SETTINGS_KEY = 'colorete-settings';
 const settings = Object.assign(
-  { speak: false, showName: false, palette: 'normal' },
+  { speak: false, showName: false, palette: 'normal', sayDrawing: true, lang: 'es' },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 if (!PALETTES[settings.palette]) settings.palette = 'normal';
+if (!WORD_LANGS[settings.lang]) settings.lang = 'es';
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const COLORS = () => PALETTES[settings.palette].colors;
 
@@ -78,6 +99,7 @@ const el = {
   zoom: $('#btn-zoom'),
   toast: $('#toast'),
   colorName: $('#color-name'),
+  nameCard: $('#name-card'),
 };
 
 const cctx = el.color.getContext('2d', { willReadFrequently: true });
@@ -280,6 +302,7 @@ function showEditor() {
 }
 
 async function leaveEditor() {
+  el.nameCard.hidden = true;
   if (state.dirty) await save(true);
   state.drawing = null;
   state.workId = null;
@@ -352,8 +375,45 @@ async function prepare(drawing) {
 
 async function openDrawing(drawing) {
   state.workId = null;
-  if (await prepare(drawing)) el.loading.hidden = true;
+  if (!(await prepare(drawing))) return;
+  el.loading.hidden = true;
+  introduceDrawing(drawing);
 }
+
+// ================================================================ tarjeta con el nombre del dibujo
+
+let nameCardTimer = null;
+
+function drawingWords(drawing) {
+  return words(drawing.name, drawing.photo ? null : EN_NAMES[drawing.id]);
+}
+
+/** Al abrir un dibujo: su nombre en grande (y en voz alta) para unir palabra, sonido e imagen. */
+function introduceDrawing(drawing) {
+  const list = drawingWords(drawing);
+  el.nameCard.querySelector('.nc-words').innerHTML = uniqueTexts(list)
+    .map((t) => `<span lang="${t.lang}">${escapeHtml(t.text)}</span>`)
+    .join('');
+  el.nameCard.hidden = false;
+  el.nameCard.classList.remove('is-leaving');
+  if (settings.sayDrawing) speak(list);
+  clearTimeout(nameCardTimer);
+  nameCardTimer = setTimeout(hideNameCard, 3200);
+}
+
+function hideNameCard() {
+  clearTimeout(nameCardTimer);
+  if (el.nameCard.hidden) return;
+  el.nameCard.classList.add('is-leaving');
+  nameCardTimer = setTimeout(() => (el.nameCard.hidden = true), 300);
+}
+
+el.nameCard.addEventListener('click', hideNameCard);
+
+// Tocar el título vuelve a decir el nombre del dibujo.
+el.title.addEventListener('click', () => {
+  if (state.drawing) speak(drawingWords(state.drawing));
+});
 
 async function openWork(id) {
   const w = await store.get(id).catch(() => null);
@@ -792,30 +852,57 @@ function nearestName(hex) {
   return best;
 }
 
-function colorNameOf(hex) {
-  const named = ALL_NAMED.find(([c]) => c.toLowerCase() === hex.toLowerCase());
-  return named ? named[1] : `parecido a ${nearestName(hex).toLowerCase()}`;
+/** Una palabra en español y su traducción, según el idioma elegido: [{ text, lang }]. */
+function words(es, en) {
+  if (!en || settings.lang === 'es') return [{ text: es, lang: 'es' }];
+  if (settings.lang === 'en') return [{ text: en, lang: 'en' }];
+  return [{ text: es, lang: 'es' }, { text: en, lang: 'en' }];
 }
 
-function speak(text) {
+// Para mostrar: si se escribe igual en los dos idiomas (Robot), solo una vez. Para decir, las dos.
+const uniqueTexts = (list) => list.filter((t, i) => list.findIndex((o) => o.text === t.text) === i);
+const wordsText = (list) => uniqueTexts(list).map((t) => t.text).join(' · ');
+
+function colorWords(hex) {
+  const named = ALL_NAMED.find(([c]) => c.toLowerCase() === hex.toLowerCase());
+  if (named) return words(named[1], EN_COLORS[named[1]]);
+  const near = nearestName(hex);
+  return words(`parecido a ${near.toLowerCase()}`, EN_COLORS[near] && `like ${EN_COLORS[near].toLowerCase()}`);
+}
+
+const colorNameOf = (hex) => wordsText(colorWords(hex));
+
+const VOICE_LANG = { es: 'es-ES', en: 'en-GB' };
+
+function voiceFor(lang) {
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  // Mejor la variante de España / Reino Unido si la hay.
+  return voices.find((v) => v.lang.replace('_', '-').toLowerCase() === VOICE_LANG[lang].toLowerCase()) || voices[0];
+}
+
+/** Dice un texto en español, o una lista [{ text, lang }] seguida (p. ej. «Rojo… Red»). */
+function speak(what) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'es-ES';
-  const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('es'));
-  if (voice) u.voice = voice;
-  u.rate = 0.95;
-  speechSynthesis.speak(u);
+  const list = typeof what === 'string' ? [{ text: what, lang: 'es' }] : what;
+  for (const { text, lang } of list) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = VOICE_LANG[lang];
+    const voice = voiceFor(lang);
+    if (voice) u.voice = voice;
+    u.rate = lang === 'en' ? 0.85 : 0.95; // el inglés, un poco más despacio para poder repetirlo
+    speechSynthesis.speak(u);
+  }
 }
 
 function selectColor(c, { quiet = false } = {}) {
   state.color = c;
   $$('.swatch').forEach((s) => s.classList.toggle('is-active', s.dataset.color === c));
   document.documentElement.style.setProperty('--current', c);
-  const name = colorNameOf(c);
-  el.colorName.querySelector('span').textContent = name;
+  const list = colorWords(c);
+  el.colorName.querySelector('span').textContent = wordsText(list);
   el.colorName.hidden = !settings.showName;
-  if (!quiet && settings.speak) speak(name);
+  if (!quiet && settings.speak) speak(list);
   if (!quiet && state.tool === 'eraser') {
     $$('.tool').forEach((t) => t.classList.toggle('is-active', t.dataset.tool === 'brush'));
     state.tool = 'brush';
@@ -842,6 +929,15 @@ const settingsDialog = $('#settings-dialog');
 function renderSettings() {
   $('#set-speak').checked = settings.speak;
   $('#set-showname').checked = settings.showName;
+  $('#set-saydrawing').checked = settings.sayDrawing;
+  $('#set-lang').innerHTML = Object.entries(WORD_LANGS)
+    .map(
+      ([key, l]) => `
+      <button class="pal-opt${key === settings.lang ? ' is-active' : ''}" data-lang="${key}">
+        <span>${l.name}${l.desc ? ` <small>· ${l.desc}</small>` : ''}</span>
+      </button>`
+    )
+    .join('');
   $('#app-version').textContent = APP_VERSION;
   $('#set-palette').innerHTML = Object.entries(PALETTES)
     .map(
@@ -868,12 +964,26 @@ settingsDialog.addEventListener('click', (e) => {
 $('#set-speak').addEventListener('change', (e) => {
   settings.speak = e.target.checked;
   saveSettings();
-  if (settings.speak) speak(colorNameOf(state.color));
+  if (settings.speak) speak(colorWords(state.color));
 });
 $('#set-showname').addEventListener('change', (e) => {
   settings.showName = e.target.checked;
   saveSettings();
   el.colorName.hidden = !settings.showName;
+});
+$('#set-saydrawing').addEventListener('change', (e) => {
+  settings.sayDrawing = e.target.checked;
+  saveSettings();
+});
+$('#set-lang').addEventListener('click', (e) => {
+  const opt = e.target.closest('[data-lang]');
+  if (!opt) return;
+  settings.lang = opt.dataset.lang;
+  saveSettings();
+  renderSettings();
+  selectColor(state.color, { quiet: true });
+  // Un ejemplo para oír cómo suena.
+  speak(state.drawing ? drawingWords(state.drawing) : colorWords(state.color));
 });
 $('#set-palette').addEventListener('click', (e) => {
   const opt = e.target.closest('[data-palette]');

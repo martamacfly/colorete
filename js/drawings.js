@@ -2174,6 +2174,30 @@ export const DRAWINGS = [
   { id: 'mosaico-flores', name: 'Mosaico de flores', level: 'dificil', make: mosaicoFlores },
 ];
 
+// Nombre de cada dibujo en inglés (para el ajuste «Idioma de las palabras»).
+export const EN_NAMES = {
+  sol: 'Sun', casa: 'House', pez: 'Fish', flor: 'Flower', corazon: 'Heart', estrella: 'Star',
+  manzana: 'Apple', globos: 'Balloons', helado: 'Ice cream', arcoiris: 'Rainbow', luna: 'Moon',
+  seta: 'Mushroom', caracol: 'Snail', cupcake: 'Cupcake', mariquita: 'Ladybird', arbol: 'Tree',
+  pelota: 'Beach ball', regalo: 'Present', nube: 'Cloud', pato: 'Duckling', cometa: 'Kite',
+  tarta: 'Cake', fresa: 'Strawberry', piruleta: 'Lollipop', pollito: 'Chick', cactus: 'Cactus',
+  gato: 'Cat', coche: 'Car', cohete: 'Rocket', mariposa: 'Butterfly', tortuga: 'Turtle',
+  barco: 'Boat', buho: 'Owl', pulpo: 'Octopus', castillo: 'Castle', tren: 'Train', perro: 'Dog',
+  conejo: 'Rabbit', ballena: 'Whale', abeja: 'Bee', avion: 'Plane', robot: 'Robot',
+  dinosaurio: 'Dinosaur', oso: 'Teddy bear', leon: 'Lion', elefante: 'Elephant',
+  pinguino: 'Penguin', rana: 'Frog', jirafa: 'Giraffe', unicornio: 'Unicorn',
+  helicoptero: 'Helicopter', faro: 'Lighthouse', 'mandala-flor': 'Flower mandala',
+  'mandala-geo': 'Geometric mandala', 'mandala-estrella': 'Star mandala',
+  'mandala-corazones': 'Hearts mandala', 'pez-escamas': 'Scaly fish',
+  'tortuga-zen': 'Hexagon turtle', mosaico: 'Mosaic', vidriera: 'Stained glass', ciudad: 'City',
+  jardin: 'Garden', 'mandala-sol': 'Sun mandala', 'mandala-hojas': 'Leaves mandala',
+  'mariposa-zen': 'Patterned butterfly', zorro: 'Geometric fox', montanas: 'Mountains',
+  'pavo-real': 'Peacock', 'corazon-zen': 'Patterned heart', 'mosaico-triangulos': 'Triangle mosaic',
+  'copo-nieve': 'Snowflake', 'mandala-petalos': 'Petals mandala', 'buho-zen': 'Patterned owl',
+  'gato-zen': 'Patterned cat', 'fondo-marino': 'Seabed', colmena: 'Beehive', olas: 'Waves',
+  'mosaico-flores': 'Flower mosaic',
+};
+
 export function getDrawing(id) {
   return DRAWINGS.find((d) => d.id === id);
 }

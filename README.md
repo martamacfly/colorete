@@ -12,6 +12,8 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 - Zoom con dos dedos para las zonas pequeñas
 - Deshacer y rehacer
 - Guarda los dibujos en el dispositivo («Mis dibujos») y los descarga o comparte como PNG
+- Al abrir un dibujo, su nombre aparece en grande y se dice en voz alta
+- Las palabras (colores y dibujos) en español, en inglés o en los dos, para aprender vocabulario
 - Ajustes: decir el nombre del color en voz alta, mostrar el nombre del color y paletas adaptadas a daltonismo (rojo-verde y azul-amarillo)
 
 Es HTML, CSS y JavaScript sin dependencias. Para probarlo en local:
