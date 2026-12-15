@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="css/styles.css?v=1.8.0">
+  <link rel="stylesheet" href="css/styles.css?v=1.9.0">
 </head>
 <body>
   <!-- PORTADA -->
@@ -108,6 +108,10 @@
           <button class="size is-active" data-size="24" aria-label="Mediano"><i style="--d:15px"></i></button>
           <button class="size" data-size="50" aria-label="Gordo"><i style="--d:24px"></i></button>
         </div>
+        <button class="tool tool-sheet" id="btn-sheet" aria-label="Ficha para imprimir">
+          <svg viewBox="0 0 24 24"><path d="M7 8V3h10v5"/><path d="M7 17H4v-7a2 2 0 012-2h12a2 2 0 012 2v7h-3"/><path d="M7 14h10v7H7z"/></svg>
+          <span>Ficha</span>
+        </button>
       </div>
 
       <div id="viewport">
@@ -177,6 +181,25 @@
     <div class="sheet-actions"><button class="btn primary" id="sticker-ok">¡Bien!</button></div>
   </dialog>
 
+  <!-- FICHA PARA IMPRIMIR -->
+  <dialog id="sheet-dialog" class="sheet">
+    <div class="sheet-head">
+      <h2>Ficha para imprimir</h2>
+      <button class="icon-btn" id="sheet-close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="hint">El dibujo para colorear en papel y su nombre para practicar la letra: copiarlo, repasarlo y escribirlo solo.</p>
+    <div class="seg" id="sheet-case" role="group" aria-label="Tipo de letra">
+      <button data-case="upper">MAYÚSCULAS</button>
+      <button data-case="lower">minúsculas</button>
+    </div>
+    <img id="sheet-preview" class="sheet-preview" alt="Vista previa de la ficha">
+    <div class="sheet-actions">
+      <button class="btn" id="sheet-download">Descargar</button>
+      <button class="btn primary" id="sheet-print">Imprimir</button>
+    </div>
+  </dialog>
+  <div id="print-sheet" aria-hidden="true"><img alt=""></div>
+
   <!-- AJUSTES -->
   <dialog id="settings-dialog" class="sheet">
     <div class="sheet-head">
@@ -217,6 +240,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="js/app.js?v=1.8.0"></script>
+  <script type="module" src="js/app.js?v=1.9.0"></script>
 </body>
 </html>

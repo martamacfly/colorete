@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.9.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -1359,6 +1359,140 @@ function renderStickers() {
       </div>`;
   }).join('');
 }
+
+// ================================================================ ficha para imprimir
+
+// Una hoja A4 (a 150 ppp): el dibujo en blanco y su nombre para practicar la letra,
+// en renglones con pauta: modelo, punteado para repasar y en blanco para escribirlo solo.
+const SHEET_W = 1240;
+const SHEET_H = 1754;
+const SHEET_FONT = 'ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif';
+const sheetDialog = $('#sheet-dialog');
+let sheetUpper = true;
+let sheetCanvas = null;
+
+function drawSheet() {
+  const c = document.createElement('canvas');
+  c.width = SHEET_W;
+  c.height = SHEET_H;
+  const x = c.getContext('2d');
+  const M = 80;
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, SHEET_W, SHEET_H);
+
+  // Nombre y fecha
+  x.fillStyle = '#2d2a32';
+  x.strokeStyle = '#2d2a32';
+  x.lineWidth = 2;
+  x.font = `700 30px ${SHEET_FONT}`;
+  x.textBaseline = 'alphabetic';
+  x.fillText('Nombre:', M, 130);
+  x.fillText('Fecha:', 820, 130);
+  x.beginPath();
+  x.moveTo(M + 130, 132); x.lineTo(780, 132);
+  x.moveTo(820 + 100, 132); x.lineTo(SHEET_W - M, 132);
+  x.stroke();
+
+  // El dibujo, en blanco para colorearlo
+  const D = 860;
+  const dx = (SHEET_W - D) / 2;
+  const dy = 180;
+  x.drawImage(el.lines, dx, dy, D, D);
+  x.strokeStyle = '#d9cfc5';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.roundRect(dx - 20, dy - 20, D + 40, D + 40, 28);
+  x.stroke();
+
+  // Renglones para escribir el nombre
+  const list = uniqueTexts(drawingWords(state.drawing)).map((t) => (sheetUpper ? t.text.toLocaleUpperCase(t.lang) : t.text));
+  const rows = list.length > 1 ? list.flatMap((w) => [['model', w], ['trace', w]]) : [['model', list[0]], ['trace', list[0]], ['blank', list[0]]];
+  const top = dy + D + 60;
+  const rowH = (SHEET_H - 90 - top) / rows.length;
+  const maxW = SHEET_W - 2 * M - 60;
+  // Un mismo tamaño de letra para todos los renglones, el que quepa en el ancho.
+  let F = (rowH * 0.62) / 0.72;
+  x.font = `600 ${F}px ${SHEET_FONT}`;
+  const widest = Math.max(...list.map((w) => x.measureText(w).width));
+  if (widest > maxW) F *= maxW / widest;
+
+  rows.forEach(([kind, word], i) => {
+    const base = top + rowH * i + rowH * 0.78;
+    const cap = base - F * 0.72;
+    const mid = base - F * 0.52;
+    // pauta: línea de arriba y de abajo seguidas, la del medio a trazos
+    x.setLineDash([]);
+    x.strokeStyle = '#9ec5e8';
+    x.lineWidth = 2.5;
+    x.beginPath();
+    x.moveTo(M, cap); x.lineTo(SHEET_W - M, cap);
+    x.moveTo(M, base); x.lineTo(SHEET_W - M, base);
+    x.stroke();
+    x.setLineDash([10, 10]);
+    x.strokeStyle = '#c9def0';
+    x.beginPath();
+    x.moveTo(M, mid); x.lineTo(SHEET_W - M, mid);
+    x.stroke();
+    x.setLineDash([]);
+
+    x.font = `600 ${F}px ${SHEET_FONT}`;
+    x.textBaseline = 'alphabetic';
+    const tx = M + 30;
+    if (kind === 'model') {
+      x.fillStyle = '#2d2a32';
+      x.fillText(word, tx, base);
+    } else if (kind === 'trace') {
+      // en gris clarito, para repasarlo por encima con el lápiz
+      x.fillStyle = '#d6d0dc';
+      x.fillText(word, tx, base);
+    } else {
+      // un puntito donde empezar
+      x.fillStyle = '#ff7a59';
+      x.beginPath();
+      x.arc(tx - 8, base - F * 0.26, 7, 0, Math.PI * 2);
+      x.fill();
+    }
+  });
+
+  x.fillStyle = '#a79fae';
+  x.font = `600 22px ${SHEET_FONT}`;
+  x.textAlign = 'center';
+  x.fillText('Colorete · colorete.piconeratech.com', SHEET_W / 2, SHEET_H - 40);
+  return c;
+}
+
+function renderSheetPreview() {
+  sheetCanvas = drawSheet();
+  $('#sheet-preview').src = sheetCanvas.toDataURL('image/png');
+  $$('#sheet-case [data-case]').forEach((b) => b.classList.toggle('is-active', (b.dataset.case === 'upper') === sheetUpper));
+}
+
+$('#btn-sheet').addEventListener('click', () => {
+  if (!state.drawing || !el.loading.hidden) return;
+  renderSheetPreview();
+  sheetDialog.showModal();
+});
+$('#sheet-case').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-case]');
+  if (!b) return;
+  sheetUpper = b.dataset.case === 'upper';
+  renderSheetPreview();
+});
+$('#sheet-close').addEventListener('click', () => sheetDialog.close());
+sheetDialog.addEventListener('click', (e) => {
+  if (e.target === sheetDialog) sheetDialog.close();
+});
+$('#sheet-download').addEventListener('click', () => {
+  if (sheetCanvas) exportImage(sheetCanvas, `ficha-${state.drawing.name}`);
+});
+$('#sheet-print').addEventListener('click', () => {
+  if (!sheetCanvas) return;
+  const img = $('#print-sheet img');
+  img.src = sheetCanvas.toDataURL('image/png');
+  sheetDialog.close();
+  // Espera a que la imagen esté lista antes de abrir el diálogo de imprimir.
+  img.decode().catch(() => {}).then(() => window.print());
+});
 
 // ================================================================ laboratorio de mezclas
 

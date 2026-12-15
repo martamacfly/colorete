@@ -296,6 +296,31 @@ button {
 }
 #c-lines, #c-nums { pointer-events: none; }
 
+/* Ficha para imprimir */
+.tool-sheet { margin-top: auto; }
+.seg { display: flex; gap: 6px; padding: 5px; margin: 4px 0 14px; border-radius: 999px; background: #f1e4d6; }
+.seg button { flex: 1; min-height: 44px; border-radius: 999px; font-weight: 800; font-size: 16px; color: var(--muted); }
+.seg button.is-active { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.sheet-preview {
+  display: block;
+  width: auto;
+  height: min(52vh, 560px);
+  max-width: 100%;
+  margin: 0 auto;
+  aspect-ratio: 1240 / 1754;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(60, 40, 20, 0.18);
+}
+#print-sheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  body > *:not(#print-sheet) { display: none !important; }
+  #print-sheet { display: block; }
+  #print-sheet img { display: block; width: 100%; height: auto; }
+}
+
 /* Pegatinas */
 .sticker-head { margin: 4px 0 18px; font-size: 18px; color: var(--muted); }
 .sticker-head strong { color: var(--ink); }
@@ -846,4 +871,10 @@ button {
   .home-bar .icon-btn { margin-left: auto; }
   .tabs { order: 3; width: 100%; margin-left: 0; }
   .tab { flex: 1; padding: 10px 6px; font-size: 16px; white-space: nowrap; }
+}
+
+/* En vertical, la ficha va junto a las herramientas y los grosores detrás (si no caben, bajan ellos) */
+@media (orientation: portrait) {
+  .tool-sheet { margin-top: 0; }
+  .sizes { order: 1; }
 }
