@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, getDrawing as getBuiltIn, renderSVG } from 
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -56,8 +56,31 @@ const EN_COLORS = {
   'Bermellón': 'Vermilion', 'Amarillo claro': 'Light yellow', 'Azul cielo': 'Sky blue', 'Menta': 'Mint',
   'Arena': 'Sand', 'Granate': 'Maroon', 'Fucsia': 'Fuchsia', 'Turquesa': 'Turquoise',
   'Turquesa claro': 'Light turquoise', 'Azul petróleo': 'Petrol blue', 'Beige': 'Beige',
-  'Gris claro': 'Light grey', 'Gris oscuro': 'Dark grey',
+  'Gris claro': 'Light grey', 'Gris oscuro': 'Dark grey', 'Verde oliva': 'Olive green',
 };
+
+// ---------------------------------------------------------------- mezclas
+
+// Las pinturas del laboratorio y lo que sale al mezclarlas de dos en dos,
+// como con pintura de verdad (no como la luz: amarillo y azul hacen verde).
+const MIX_PAINTS = [
+  ['#e63946', 'Rojo'], ['#ffe066', 'Amarillo'], ['#1982c4', 'Azul'], ['#ffffff', 'Blanco'], ['#343a40', 'Negro'],
+];
+const MIXES = {
+  'Amarillo+Rojo': ['#f77f00', 'Naranja'],
+  'Amarillo+Azul': ['#6aa51d', 'Verde'],
+  'Azul+Rojo': ['#7b2cbf', 'Morado'],
+  'Blanco+Rojo': ['#ff8fab', 'Rosa'],
+  'Amarillo+Blanco': ['#fff3a0', 'Amarillo claro'],
+  'Azul+Blanco': ['#a2d2ff', 'Azul claro'],
+  'Negro+Rojo': ['#7f1d1d', 'Granate'],
+  'Amarillo+Negro': ['#6b6b1e', 'Verde oliva'],
+  'Azul+Negro': ['#3a0ca3', 'Azul oscuro'],
+  'Blanco+Negro': ['#adb5bd', 'Gris'],
+};
+const mixOf = (a, b) => (a[1] === b[1] ? a : MIXES[[a[1], b[1]].sort().join('+')]);
+// Que los colores de las mezclas también tengan nombre al pintar con ellos.
+for (const c of Object.values(MIXES)) if (!ALL_NAMED.some(([h]) => h === c[0])) ALL_NAMED.push(c);
 
 // En qué idioma se dicen y se muestran los nombres de dibujos y colores.
 const WORD_LANGS = {
@@ -827,12 +850,15 @@ $('#tools').addEventListener('click', (e) => {
 });
 $('#sizes').style.visibility = 'hidden';
 
+const FLASK_ICON = '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3"/><path d="M7 15h10"/></svg>';
+
 function renderPalette() {
   el.palette.innerHTML =
     COLORS()
       .map(([c, n]) => `<button class="swatch" data-color="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`)
       .join('') +
-    `<label class="swatch custom" aria-label="Elegir otro color" title="Otro color"><input type="color" id="custom-color" value="#00b4d8"></label>`;
+    `<label class="swatch custom" aria-label="Elegir otro color" title="Otro color"><input type="color" id="custom-color" value="#00b4d8"></label>` +
+    `<button class="swatch mix" data-open-mix aria-label="Mezclar colores" title="Mezclar colores">${FLASK_ICON}</button>`;
   selectColor(state.color, { quiet: true });
 }
 
@@ -911,6 +937,7 @@ function selectColor(c, { quiet = false } = {}) {
 }
 
 el.palette.addEventListener('click', (e) => {
+  if (e.target.closest('[data-open-mix]')) return openMix();
   const sw = e.target.closest('[data-color]');
   if (sw) selectColor(sw.dataset.color);
 });
@@ -995,6 +1022,92 @@ $('#set-palette').addEventListener('click', (e) => {
   state.color = COLORS()[0][0];
   renderPalette();
   renderSettings();
+});
+
+// ================================================================ laboratorio de mezclas
+
+const mixDialog = $('#mix-dialog');
+const mix = { pots: [null, null] };
+
+const paintWords = ([, name]) => words(name, EN_COLORS[name]);
+
+/** «Amarillo y azul hacen verde» / «Yellow and blue make green», según el idioma elegido. */
+function mixSentence(a, b, r) {
+  const low = (t) => t.toLowerCase();
+  const es = `${a[1]} y ${low(b[1])} hacen ${low(r[1])}`;
+  const [ea, eb, er] = [a, b, r].map(([, n]) => EN_COLORS[n]);
+  return words(es, `${ea} and ${low(eb)} make ${low(er)}`);
+}
+
+function renderMix() {
+  $$('#mix-dialog .pot[data-pot]').forEach((pot, i) => {
+    const p = mix.pots[i];
+    pot.classList.toggle('is-empty', !p);
+    pot.style.setProperty('--c', p ? p[0] : 'transparent');
+    pot.querySelector('span').textContent = p ? wordsText(paintWords(p)) : '?';
+  });
+  const res = $('#mix-result');
+  const r = mix.pots[0] && mix.pots[1] ? mixOf(mix.pots[0], mix.pots[1]) : null;
+  res.classList.toggle('is-empty', !r);
+  res.style.setProperty('--c', r ? r[0] : 'transparent');
+  res.querySelector('span').textContent = r ? wordsText(paintWords(r)) : '?';
+  $('#mix-sentence').innerHTML = r
+    ? mixSentence(mix.pots[0], mix.pots[1], r).map((t) => `<span lang="${t.lang}">${escapeHtml(t.text)}</span>`).join('')
+    : '<span>Elige dos pinturas y mira qué color sale</span>';
+  $('#mix-use').disabled = !r;
+  return r;
+}
+
+function openMix() {
+  mix.pots = [null, null];
+  $('#mix-paints').innerHTML = MIX_PAINTS.map(
+    (p, i) => `<button class="mix-paint" data-paint="${i}" style="--c:${p[0]}"><i></i><span>${escapeHtml(wordsText(paintWords(p)))}</span></button>`
+  ).join('');
+  renderMix();
+  mixDialog.showModal();
+}
+
+$('#mix-paints').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-paint]');
+  if (!b) return;
+  const paint = MIX_PAINTS[b.dataset.paint];
+  // Con los dos botes llenos, una pintura nueva empieza otra mezcla.
+  if (mix.pots[0] && mix.pots[1]) mix.pots = [paint, null];
+  else mix.pots[mix.pots[0] ? 1 : 0] = paint;
+  const r = renderMix();
+  if (r) {
+    const res = $('#mix-result');
+    res.classList.remove('is-new');
+    void res.offsetWidth; // para que la animación vuelva a empezar
+    res.classList.add('is-new');
+    // Aquí la voz es lo importante: dice la mezcla aunque los colores no se digan al pulsarlos.
+    speak(mixSentence(mix.pots[0], mix.pots[1], r));
+  } else if (settings.speak) speak(paintWords(paint));
+});
+
+// Tocar un bote lo vacía.
+$$('#mix-dialog .pot[data-pot]').forEach((pot) =>
+  pot.addEventListener('click', () => {
+    mix.pots[pot.dataset.pot] = null;
+    renderMix();
+  })
+);
+$('#mix-result').addEventListener('click', () => {
+  const r = renderMix();
+  if (r) speak(mixSentence(mix.pots[0], mix.pots[1], r));
+});
+$('#mix-again').addEventListener('click', () => {
+  mix.pots = [null, null];
+  renderMix();
+});
+$('#mix-use').addEventListener('click', () => {
+  const r = renderMix();
+  mixDialog.close();
+  if (r) selectColor(r[0], { quiet: true });
+});
+$('#mix-close').addEventListener('click', () => mixDialog.close());
+mixDialog.addEventListener('click', (e) => {
+  if (e.target === mixDialog) mixDialog.close();
 });
 
 // ================================================================ foto -> dibujo

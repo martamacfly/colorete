@@ -137,6 +137,27 @@
     </div>
   </dialog>
 
+  <!-- MEZCLAR COLORES -->
+  <dialog id="mix-dialog" class="sheet">
+    <div class="sheet-head">
+      <h2>Mezclar colores</h2>
+      <button class="icon-btn" id="mix-close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="mix-eq">
+      <button class="pot" data-pot="0" aria-label="Primera pintura (tócala para vaciarla)"><i></i><span></span></button>
+      <b>+</b>
+      <button class="pot" data-pot="1" aria-label="Segunda pintura (tócala para vaciarla)"><i></i><span></span></button>
+      <b>=</b>
+      <button class="pot result" id="mix-result" aria-label="Resultado (tócalo para oírlo)"><i></i><span></span></button>
+    </div>
+    <p class="mix-sentence" id="mix-sentence" aria-live="polite"></p>
+    <div class="mix-paints" id="mix-paints"></div>
+    <div class="sheet-actions">
+      <button class="btn" id="mix-again">Otra vez</button>
+      <button class="btn primary" id="mix-use" disabled>Pintar con este color</button>
+    </div>
+  </dialog>
+
   <!-- AJUSTES -->
   <dialog id="settings-dialog" class="sheet">
     <div class="sheet-head">

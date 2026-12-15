@@ -337,6 +337,9 @@ button {
   background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
   overflow: hidden;
 }
+.swatch.mix { display: grid; place-items: center; background: #f1e4d6; }
+.swatch.mix svg { width: 60%; height: 60%; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 .swatch.custom input {
   position: absolute;
   inset: 0;
@@ -495,6 +498,40 @@ button {
 }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn:disabled { opacity: 0.5; }
+
+.mix-eq {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 14px);
+  margin: 18px 0 6px;
+}
+.mix-eq b { margin-top: clamp(22px, 6vw, 34px); font-size: 30px; color: var(--muted); }
+.pot { display: flex; flex-direction: column; align-items: center; gap: 6px; width: clamp(72px, 20vw, 104px); font: inherit; color: var(--ink); }
+.pot i {
+  width: clamp(64px, 18vw, 92px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.12), var(--shadow);
+  transition: background 0.4s;
+}
+.pot.is-empty i { background: #f1e4d6; box-shadow: inset 0 0 0 3px #e2cfbb; }
+.pot span { font-weight: 800; font-size: 15px; text-align: center; line-height: 1.2; }
+.pot.is-empty span { color: var(--muted); font-size: 22px; }
+.pot.result i { box-shadow: 0 0 0 4px var(--accent), var(--shadow); }
+.pot.result.is-new i { animation: mix-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mix-pop {
+  0% { transform: scale(0.4) rotate(-90deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.mix-sentence { min-height: 2.6em; margin: 8px 0 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 800; font-size: 20px; }
+.mix-sentence span[lang="en"] { color: var(--accent); font-size: 17px; }
+.mix-paints { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.mix-paint { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; font: inherit; color: var(--ink); }
+.mix-paint i { width: 58px; height: 58px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15); transition: transform 0.1s; }
+.mix-paint:active i { transform: scale(0.9); }
+.mix-paint span { font-size: 13px; font-weight: 700; text-align: center; line-height: 1.2; }
 
 .photo-preview {
   position: relative;

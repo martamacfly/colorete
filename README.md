@@ -13,6 +13,7 @@ Dibujos para colorear, pensado para tablets. Funciona en el navegador y se puede
 - Deshacer y rehacer
 - Guarda los dibujos en el dispositivo («Mis dibujos») y los descarga o comparte como PNG
 - Al abrir un dibujo, su nombre aparece en grande y se dice en voz alta
+- Laboratorio para mezclar colores: rojo, amarillo, azul, blanco y negro de dos en dos («amarillo y azul hacen verde»)
 - Las palabras (colores y dibujos) en español, en inglés o en los dos, para aprender vocabulario
 - Ajustes: decir el nombre del color en voz alta, mostrar el nombre del color y paletas adaptadas a daltonismo (rojo-verde y azul-amarillo)
 
