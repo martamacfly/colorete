@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.12.0';
+export const APP_VERSION = '1.13.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -316,12 +316,16 @@ async function route() {
   }
 
   if (!el.editor.hidden) await leaveEditor();
+  // Llegó una versión nueva mientras se pintaba: se pone al volver al inicio (ya está guardado).
+  if (updateReady) return location.reload();
   el.editor.hidden = true;
   el.home.hidden = false;
   setTab(section === 'mis' ? section : 'dibujos');
 }
 
 window.addEventListener('hashchange', route);
+
+let updateReady = false; // hay una versión nueva esperando a que se recargue la pantalla
 
 function showEditor() {
   el.home.hidden = true;
@@ -1573,5 +1577,13 @@ route();
 localStorage.removeItem('colorete-stats');
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Cuando se instala una versión nueva, la pantalla se recarga para verla ya. Si se está
+  // pintando, se espera a volver al inicio para no cortar el dibujo.
+  const hadVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadVersion || updateReady) return;
+    updateReady = true;
+    if (el.editor.hidden) location.reload();
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
