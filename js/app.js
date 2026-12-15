@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.11.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -125,8 +125,6 @@ const el = {
   nameCard: $('#name-card'),
   nums: $('#c-nums'),
   guided: $('#btn-guided'),
-  challenge: $('#challenge'),
-  challengeBtn: $('#btn-challenge'),
 };
 
 const cctx = el.color.getContext('2d', { willReadFrequently: true });
@@ -335,7 +333,6 @@ function showEditor() {
 
 async function leaveEditor() {
   el.nameCard.hidden = true;
-  stopChallenge();
   if (state.dirty) await save(true);
   state.drawing = null;
   state.workId = null;
@@ -808,11 +805,6 @@ function fillAt(fx, fy) {
     }
   }
 
-  // Volver a pintar una zona del mismo color no cuenta como otra cosa para los retos.
-  const seed = cctx.getImageData(x, y, 1, 1).data;
-  const [sr, sg, sb] = hexToRgb(state.color);
-  const repaint = seed[3] > 200 && seed[0] === sr && seed[1] === sg && seed[2] === sb;
-
   pushUndo();
   state.redo = [];
   const w = maxX - minX + 1;
@@ -835,7 +827,7 @@ function fillAt(fx, fy) {
   cctx.putImageData(img, minX, minY);
   state.dirty = true;
   updateHistoryButtons();
-  if (!repaint) onPainted();
+  onPainted();
 }
 
 // ---------------------------------------------------------------- deshacer
@@ -1217,87 +1209,26 @@ function wrongZone(zone) {
   speak(words(`Aquí va el ${zone.n}: ${zone.name.toLowerCase()}`, `Here goes number ${zone.n}: ${en.toLowerCase()}`));
 }
 
-// ================================================================ retos con la voz
+// ================================================================ colores usados
 
-// «¿Puedes pintar 2 cosas de color azul?»: practica los colores y a contar.
-const NUM_WORDS = [null, ['una', 'one'], ['dos', 'two'], ['tres', 'three']];
-const COUNT_WORDS = [null, ['Uno', 'One'], ['Dos', 'Two'], ['Tres', 'Three']];
-let challenge = null; // { hex, name, goal, count }
-
-/** El nombre de un color de la paleta en los dos idiomas, sin el «parecido a». */
+/** El nombre de un color de la paleta, sin el «parecido a». */
 function plainName(hex) {
   const named = ALL_NAMED.find(([c]) => c.toLowerCase() === hex.toLowerCase());
   return named ? named[1] : null;
 }
 
-function challengeWords(c) {
-  const es = plainName(c.hex).toLowerCase();
-  const en = (EN_COLORS[plainName(c.hex)] || '').toLowerCase();
-  if (c.goal === 1) return words(`¿Puedes pintar algo de color ${es}?`, en && `Can you paint something ${en}?`);
-  const [nEs, nEn] = NUM_WORDS[c.goal];
-  return words(`¿Puedes pintar ${nEs === 'una' ? 'una cosa' : nEs + ' cosas'} de color ${es}?`, en && `Can you paint ${nEn} things ${en}?`);
-}
-
-function newChallenge() {
-  // Los colores que se ven ahora en la paleta (también la leyenda de «por números»), menos el blanco.
-  const options = [...el.palette.querySelectorAll('[data-color]')]
-    .map((b) => b.dataset.color)
-    .filter((h) => h.toLowerCase() !== '#ffffff' && plainName(h) && (!challenge || h !== challenge.hex));
-  if (!options.length) return;
-  const hex = options[Math.floor(Math.random() * options.length)];
-  challenge = { hex, goal: 1 + Math.floor(Math.random() * 3), count: 0 };
-  renderChallenge();
-  speak(challengeWords(challenge));
-}
-
-function renderChallenge() {
-  el.challengeBtn.classList.toggle('is-active', !!challenge);
-  el.challenge.hidden = !challenge;
-  if (!challenge) return;
-  const done = challenge.count >= challenge.goal;
-  const name = wordsText(words(plainName(challenge.hex), EN_COLORS[plainName(challenge.hex)]));
-  el.challenge.style.setProperty('--c', challenge.hex);
-  el.challenge.classList.toggle('is-done', done);
-  // Lo escrito es corto (color y circulitos por rellenar); la frase entera la dice la voz.
-  el.challenge.setAttribute('aria-label', done ? 'Reto conseguido. Toca para otro' : wordsText(challengeWords(challenge)));
-  el.challenge.innerHTML = done
-    ? `<span class="ch-text">¡Reto conseguido! <small>Toca para otro</small></span>`
-    : `<i class="ch-dot"></i><span class="ch-text">${escapeHtml(name)}</span>` +
-      `<span class="ch-steps">${Array.from({ length: challenge.goal }, (_, i) => `<b class="${i < challenge.count ? 'on' : ''}"></b>`).join('')}</span>`;
-}
-
+/** Apunta el color usado (para la pegatina de los colores). */
 function onPainted() {
   const used = plainName(state.color);
   if (used && !stats.colors.includes(used)) record((st) => st.colors.push(used));
-  if (!challenge || challenge.count >= challenge.goal || state.color !== challenge.hex) return;
-  challenge.count++;
-  renderChallenge();
-  if (challenge.count >= challenge.goal) {
-    speak(words('¡Muy bien! Reto conseguido', 'Well done! Challenge complete'));
-    record((st) => st.challenges++);
-  }
-  else speak(words(...COUNT_WORDS[challenge.count]));
 }
-
-function stopChallenge() {
-  challenge = null;
-  renderChallenge();
-}
-
-el.challengeBtn.addEventListener('click', () => (challenge ? stopChallenge() : newChallenge()));
-// Tocar el aviso repite el reto, o da otro si ya está conseguido.
-el.challenge.addEventListener('click', () => {
-  if (!challenge) return;
-  if (challenge.count >= challenge.goal) newChallenge();
-  else speak(challengeWords(challenge));
-});
 
 // ================================================================ pegatinas
 
 // Lo que se ha hecho (para ganar pegatinas). Se guarda en el dispositivo y no se pierde al borrar dibujos.
 const STATS_KEY = 'colorete-stats';
 const stats = Object.assign(
-  { saved: [], levels: [], guided: [], challenges: 0, mixes: [], colors: [], photos: 0, stickers: {} },
+  { saved: [], levels: [], guided: [], mixes: [], colors: [], photos: 0, stickers: {} },
   JSON.parse(localStorage.getItem(STATS_KEY) || '{}')
 );
 
@@ -1308,8 +1239,6 @@ const STICKERS = [
   { id: 'niveles', icon: '🧭', name: 'Explorador', how: 'Guarda un dibujo fácil, uno medio y uno difícil', ok: (s) => ['facil', 'medio', 'dificil'].every((l) => s.levels.includes(l)) },
   { id: 'por-numeros', icon: '🔢', name: 'Por números', how: 'Termina un dibujo por números', ok: (s) => s.guided.length >= 1 },
   { id: 'numeros-5', icon: '⭐', name: 'Estrella de los números', how: 'Termina 5 dibujos por números', ok: (s) => s.guided.length >= 5 },
-  { id: 'reto', icon: '🎯', name: 'Primer reto', how: 'Consigue un reto', ok: (s) => s.challenges >= 1 },
-  { id: 'retos-10', icon: '🥇', name: 'Campeón de retos', how: 'Consigue 10 retos', ok: (s) => s.challenges >= 10 },
   { id: 'mezcla', icon: '🧪', name: 'Primera mezcla', how: 'Mezcla dos colores en el laboratorio', ok: (s) => s.mixes.length >= 1 },
   { id: 'mezclas', icon: '🌈', name: 'Sabio de las mezclas', how: 'Descubre las 10 mezclas del laboratorio', ok: (s) => s.mixes.length >= Object.keys(MIXES).length },
   { id: 'colores-10', icon: '🖍️', name: 'Muchos colores', how: 'Pinta con 10 colores distintos', ok: (s) => s.colors.length >= 10 },

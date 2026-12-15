@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="css/styles.css?v=1.10.0">
+  <link rel="stylesheet" href="css/styles.css?v=1.11.0">
 </head>
 <body>
   <!-- PORTADA -->
@@ -49,7 +49,7 @@
     </div>
 
     <div id="view-pegatinas" class="view" hidden>
-      <p class="sticker-head">Tienes <strong id="sticker-count"></strong> pegatinas. ¡Pinta, mezcla y supera retos para conseguir más!</p>
+      <p class="sticker-head">Tienes <strong id="sticker-count"></strong> pegatinas. ¡Pinta y mezcla colores para conseguir más!</p>
       <div class="sticker-grid" id="sticker-grid"></div>
     </div>
   </section>
@@ -65,7 +65,6 @@
       <div class="color-name" id="color-name" hidden><i></i><span></span></div>
       <div class="spacer"></div>
       <div class="ed-actions">
-      <button class="icon-btn" id="btn-challenge" aria-label="Reto" title="Reto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/></svg></button>
       <button class="icon-btn num-btn" id="btn-guided" aria-label="Colorear por números" title="Colorear por números" aria-pressed="false" hidden>123</button>
       <button class="icon-btn" id="btn-zoom" aria-label="Ver entero" hidden>
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8 11h6"/></svg>
@@ -123,7 +122,6 @@
         <div class="brush-cursor" id="brush-cursor" hidden></div>
         <div class="loading" id="loading">Cargando…</div>
         <button class="name-card" id="name-card" hidden aria-live="polite"><span class="nc-words"></span></button>
-        <button class="challenge" id="challenge" hidden aria-live="polite"></button>
       </div>
 
       <div class="palette" id="palette"></div>
@@ -240,6 +238,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="js/app.js?v=1.10.0"></script>
+  <script type="module" src="js/app.js?v=1.11.0"></script>
 </body>
 </html>

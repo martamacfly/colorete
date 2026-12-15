@@ -361,48 +361,6 @@ button {
   from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
 }
 
-/* Retos */
-#btn-challenge.is-active { background: var(--accent); }
-#btn-challenge.is-active svg { stroke: #fff; }
-.challenge {
-  position: absolute;
-  top: 10px;
-  left: 0;
-  right: 0;
-  width: fit-content;
-  margin: 0 auto;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 20px);
-  padding: 8px 16px 8px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: var(--shadow), 0 0 0 3px var(--c);
-  font: inherit;
-  font-weight: 800;
-  font-size: 17px;
-  color: var(--ink);
-  cursor: pointer;
-  animation: ch-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.challenge.is-done { padding-left: 16px; background: #2a9d8f; color: #fff; box-shadow: var(--shadow); }
-.challenge small { font-weight: 600; opacity: 0.85; margin-left: 6px; }
-.ch-dot { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15); }
-.ch-steps { display: flex; gap: 5px; }
-.ch-steps b { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px #d6c6b6; }
-.ch-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 600px) {
-  .challenge { font-size: 15px; gap: 8px; }
-  .ch-dot { width: 24px; height: 24px; }
-}
-.ch-steps b.on { background: var(--c); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
-@keyframes ch-in {
-  from { opacity: 0; transform: scale(0.7); }
-}
-
 /* Colorear por números */
 .num-btn { font-weight: 900; font-size: 15px; letter-spacing: -0.02em; }
 .num-btn.is-active { background: var(--accent); color: #fff; }
