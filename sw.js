@@ -1,6 +1,6 @@
 // Funciona sin conexión: primero intenta la red (para tener siempre la última versión)
 // y si no hay, usa la copia guardada.
-const CACHE = 'colorete-v13';
+const CACHE = 'colorete-v14';
 const FILES = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/drawings.js', 'js/store.js', 'js/photo.js', 'js/stats.js', 'img/banner.png',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

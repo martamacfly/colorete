@@ -2,7 +2,7 @@ import { DRAWINGS, LEVELS, EN_NAMES, GUIDES, getDrawing as getBuiltIn, renderSVG
 import { store, photos } from './store.js';
 import { loadPhoto, lineArt } from './photo.js';
 
-export const APP_VERSION = '1.14.0';
+export const APP_VERSION = '1.15.0';
 
 const SIZE = 1000; // resolución interna del lienzo (px)
 const MAX_UNDO = 12;
@@ -57,6 +57,7 @@ const EN_COLORS = {
   'Arena': 'Sand', 'Granate': 'Maroon', 'Fucsia': 'Fuchsia', 'Turquesa': 'Turquoise',
   'Turquesa claro': 'Light turquoise', 'Azul petróleo': 'Petrol blue', 'Beige': 'Beige',
   'Gris claro': 'Light grey', 'Gris oscuro': 'Dark grey', 'Verde oliva': 'Olive green',
+  'Añil': 'Indigo', 'Berenjena': 'Aubergine',
 };
 
 // ---------------------------------------------------------------- mezclas
@@ -64,7 +65,8 @@ const EN_COLORS = {
 // Las pinturas del laboratorio y lo que sale al mezclarlas de dos en dos,
 // como con pintura de verdad (no como la luz: amarillo y azul hacen verde).
 const MIX_PAINTS = [
-  ['#e63946', 'Rojo'], ['#ffe066', 'Amarillo'], ['#1982c4', 'Azul'], ['#ffffff', 'Blanco'], ['#343a40', 'Negro'],
+  ['#e63946', 'Rojo'], ['#ffe066', 'Amarillo'], ['#1982c4', 'Azul'], ['#f77f00', 'Naranja'], ['#6aa51d', 'Verde'],
+  ['#7b2cbf', 'Morado'], ['#ffffff', 'Blanco'], ['#343a40', 'Negro'],
 ];
 const MIXES = {
   'Amarillo+Rojo': ['#f77f00', 'Naranja'],
@@ -77,6 +79,25 @@ const MIXES = {
   'Amarillo+Negro': ['#6b6b1e', 'Verde oliva'],
   'Azul+Negro': ['#3a0ca3', 'Azul oscuro'],
   'Blanco+Negro': ['#adb5bd', 'Gris'],
+  // Con naranja, verde y morado.
+  'Naranja+Rojo': ['#d55e00', 'Bermellón'],
+  'Amarillo+Naranja': ['#fcbf49', 'Dorado'],
+  'Azul+Naranja': ['#8d5524', 'Marrón'],
+  'Blanco+Naranja': ['#f1c27d', 'Melocotón'],
+  'Naranja+Negro': ['#8d5524', 'Marrón'],
+  'Rojo+Verde': ['#8d5524', 'Marrón'],
+  'Amarillo+Verde': ['#b5e48c', 'Verde claro'],
+  'Azul+Verde': ['#2a9d8f', 'Verde azulado'],
+  'Blanco+Verde': ['#9de0c8', 'Menta'],
+  'Negro+Verde': ['#1b5e20', 'Verde oscuro'],
+  'Naranja+Verde': ['#6b6b1e', 'Verde oliva'],
+  'Morado+Rojo': ['#c2185b', 'Fucsia'],
+  'Amarillo+Morado': ['#8d5524', 'Marrón'],
+  'Azul+Morado': ['#4b3bbf', 'Añil'],
+  'Blanco+Morado': ['#c77dff', 'Lila'],
+  'Morado+Negro': ['#3c1053', 'Berenjena'],
+  'Morado+Naranja': ['#7f1d1d', 'Granate'],
+  'Morado+Verde': ['#6b6b6b', 'Gris oscuro'],
 };
 const mixOf = (a, b) => (a[1] === b[1] ? a : MIXES[[a[1], b[1]].sort().join('+')]);
 // Que los colores de las mezclas también tengan nombre al pintar con ellos.
